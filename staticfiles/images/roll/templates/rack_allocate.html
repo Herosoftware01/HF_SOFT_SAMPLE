@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Rack Allocate</title>
+  {% load static %}
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    /* ===== Scroll handling ===== */
+    .rack-scroll {
+      overflow-x: auto;
+      width: 100%;
+    }
+
+    @media (min-width: 768px) {
+      .rack-scroll {
+        overflow-x: visible;
+      }
+    }
+
+    /* ===== Rack dividers ===== */
+    #racks-container > div {
+      border-right: 2px solid white;
+      padding-right: 1rem;
+      margin-right: 1rem;
+    }
+
+    #racks-container > div:last-child {
+      border-right: none;
+      padding-right: 0;
+      margin-right: 0;
+    }
+
+    /* ===== Seat sizing ===== */
+    .seat-box {
+      width: 3.25rem;
+    }
+
+    @media (min-width: 640px) {
+      .seat-box {
+        width: 3.5rem;
+      }
+    }
+
+    @media (min-width: 1280px) {
+      .seat-box {
+        width: 4rem;
+      }
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-[url('{% static 'images/blue.jpg' %}')] bg-cover bg-center bg-no-repeat text-white">
+
+  <div class="container mx-auto w-full h-full px-4 sm:px-6 lg:px-12 py-10">
+
+    <h1 class="text-3xl font-bold mb-10 text-center">Rack Allocate</h1>
+
+    <!-- Scroll wrapper -->
+    <div class="rack-scroll">
+
+      <!-- Responsive racks container -->
+       <div id="racks-container"
+         class="grid grid-cols-5 w-full"
+         style="gap:0.8vw;height:100%;">
+
+        {% for rack in racks %}
+        <div class="flex flex-col items-center">
+
+          <h2 class="text-xl font-semibold mb-4">{{ rack.rack }}</h2>
+
+          {% if rack.rack == 'S' %}
+          <!-- ===== S RACK ===== -->
+                <div class="grid grid-cols-4 justify-items-center"
+             style="gap:0.7vw 0.7vw;">
+
+            {% for seat in rack.seats %}
+              {% if seat.seat_no == 1 %}
+              <!-- divider -->
+              <div class="col-span-4 h-px bg-white my-10 "></div>
+              {% endif %}
+
+              <div onclick="bookSeat('{{ rack.rack }}', {{ seat.seat_no }})"
+                   class="seat-box aspect-square bg-gray-800 rounded-lg
+                          relative flex flex-col justify-end items-center
+                          cursor-pointer hover:scale-105 transition-transform overflow-hidden">
+
+                <!-- Fill bar -->
+                <div class="absolute bottom-0 left-0 right-0 rounded-b-lg"
+                     style="height: {{ seat.percent_booked }}%;
+                            background-color:
+                              {% if seat.percent_booked <= 50 %}#22c55e
+                              {% elif seat.percent_booked <= 80 %}#f97316
+                              {% else %}#dc2626
+                              {% endif %};
+                            transition: height 0.5s ease-in-out;">
+                </div>
+
+                <!-- Text -->
+                <div class="relative z-10 w-full text-center py-1 text-xs">
+                  <div class="text-sm font-bold">{{ seat.seat_no }}</div>
+                  <div>{{ seat.booked_weight }}</div>
+                </div>
+
+              </div>
+            {% endfor %}
+          </div>
+
+          {% else %}
+          <!-- ===== OTHER RACKS ===== -->
+          <div class="grid grid-cols-2 gap-2">
+
+            {% for seat in rack.seats %}
+            <div onclick="bookSeat('{{ rack.rack }}', {{ seat.seat_no }})"
+                 class="seat-box aspect-square bg-gray-800 rounded-lg
+                        relative flex flex-col justify-end items-center
+                        cursor-pointer hover:scale-105 transition-transform overflow-hidden">
+
+              <div class="absolute bottom-0 left-0 right-0 rounded-b-lg"
+                   style="height: {{ seat.percent_booked }}%;
+                          background-color:
+                            {% if seat.percent_booked <= 50 %}#22c55e
+                            {% elif seat.percent_booked <= 80 %}#f97316
+                            {% else %}#dc2626
+                            {% endif %};
+                          transition: height 0.5s ease-in-out;">
+              </div>
+
+              <div class="relative z-10 w-full text-center py-1 text-xs">
+                <div class="text-sm font-bold">{{ seat.seat_no }}</div>
+                <div>{{ seat.booked_weight }}</div>
+              </div>
+
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+        </div>
+        {% endfor %}
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SCRIPT ===== -->
+  <script>
+    function bookSeat(rackName, rackNo) {
+  const proceed = confirm(`Do you want to select Rack ${rackName}-${rackNo}?`);
+  if (!proceed) return;
+
+  // Collect job details from session form
+  const jobDetails = {
+    job_no: "{{ request.session.job_details.job_no|default:'' }}",
+    roll_no: "{{ request.session.job_details.roll_no|default:'' }}",
+    weight: "{{ request.session.job_details.weight|default:'' }}",
+    dt: "{{ request.session.job_details.dt|default:'' }}",
+    ty: "{{ request.session.job_details.ty|default:'' }}",
+    dc: "{{ request.session.job_details.dc|default:'' }}",
+    name: "{{ request.session.job_details.name|default:'' }}",
+    fab: "{{ request.session.job_details.fab|default:'' }}",
+    dia: "{{ request.session.job_details.dia|default:'' }}",
+    lotno: "{{ request.session.job_details.lotno|default:'' }}"
+  };
+
+  fetch("{% url 'save_rack_roll' %}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": "{{ csrf_token }}"
+    },
+    body: JSON.stringify({
+      rack_name: rackName,
+      rack_no: rackNo,
+      ...jobDetails
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.status === "success") {
+      alert(data.msg);
+      if (data.redirect_url) { window.location.href = data.redirect_url; }
+      // Dynamically update seat booked_weight
+      const seatDivs = document.querySelectorAll(`#racks-container div .seat-box`);
+      seatDivs.forEach(div => {
+        if (div.onclick.toString().includes(`${rackName}', ${rackNo}`)) {
+          const bookedWeightDiv = div.querySelector('div.relative div:nth-child(2)');
+          bookedWeightDiv.innerText = jobDetails.weight; // Update booked weight
+        }
+      });
+    } else {
+      alert("Error: " + (data.msg || "Unknown error"));
+    }
+  })
+  .catch(() => alert("Network error"));
+}
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,104 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block content %}
+
+<div class="min-h-screen bg-cover bg-center w-full" style="background-image: url('{% static 'images/blue.jpg' %}');">
+
+  <!-- Page Title -->
+  <div class="max-w-6xl mx-auto mb-4 ">
+    <h1 class="text-3xl font-bold text-slate-800 text-white text-center">
+      Job List
+    </h1>
+
+    <!-- Global Search -->
+    <div class="flex justify-between">
+      <div class="mt-4">
+        <input type="text" id="globalSearch" placeholder="Search jobs..." 
+              class="w-full max-w-sm px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-400 focus:border-blue-500 transition">
+      </div>
+
+      <div>
+        <a href="{% url 'calendar' %}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-500 text-white hover:bg-blue-600 transition">
+          <button>Back To Calendar</button>
+        </a>
+      </div>
+
+
+    </div>
+  </div>
+
+  <!-- Table Card -->
+  <div class="max-w-6xl mx-auto bg-white rounded-2xl shadow-xl p-6">
+
+    <!-- Responsive Table with Fixed Height & Scroll -->
+    <div class="overflow-x-auto rounded-xl">
+      <div class="overflow-y-auto" style="max-height: 400px;">
+        <table class="min-w-full border border-gray-200">
+          <!-- Table Head -->
+          <thead class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white sticky top-0">
+            <tr>
+              <th class="px-6 py-3 text-left text-sm font-semibold">Job No</th>
+              <th class="px-6 py-3 text-left text-sm font-semibold">Unit</th>
+              <th class="px-6 py-3 text-left text-sm font-semibold">Color</th>
+              <th class="px-6 py-3 text-left text-sm font-semibold">Product</th>
+              <th class="px-6 py-3 text-center text-sm font-semibold">Actions</th>
+            </tr>
+          </thead>
+
+          <!-- Table Body -->
+          <tbody class="divide-y divide-gray-200" id="jobTableBody">
+            {% for job in jobs %}
+            <tr class="hover:bg-blue-50 transition">
+              <td class="px-6 py-4 font-medium text-slate-800">{{ job.job_no }}</td>
+              <td class="px-6 py-4">
+                <span class="inline-block px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-700">
+                  Unit {{ job.unit }}
+                </span>
+              </td>
+              <td class="px-6 py-4 text-gray-700">{{ job.color }}</td>
+              <td class="px-6 py-4 text-gray-700">{{ job.product }}</td>
+              <td class="px-6 py-4 text-center">
+                <div class="flex justify-center gap-3 flex-wrap">
+                  <a href="{% url 'job_delete' job.id %}" 
+                     onclick="return confirmDelete()"
+                     class="px-4 py-2 rounded-lg text-sm font-semibold
+                            bg-red-500 text-white hover:bg-red-600 transition shadow">
+                    Delete
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                No jobs found
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Confirm Delete
+function confirmDelete() {
+    return confirm("Are you sure you want to delete this job?");
+}
+
+// Global Search Filter
+document.getElementById('globalSearch').addEventListener('keyup', function() {
+    const filter = this.value.toLowerCase();
+    const rows = document.querySelectorAll('#jobTableBody tr');
+
+    rows.forEach(row => {
+        let text = row.textContent.toLowerCase();
+        row.style.display = text.includes(filter) ? '' : 'none';
+    });
+});
+</script>
+
+{% endblock content %}

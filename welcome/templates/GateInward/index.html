@@ -1,0 +1,18 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block content %}
+<div class="bg-[url('{% static 'images/blue.jpg' %}')] bg-cover bg-center bg-no-repeat flex items-center justify-center min-h-screen">
+
+   <div class="w-full h-screen">
+     
+        <iframe
+            src="https://gateinward-materialapp.netlify.app"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-top-navigation allow-popups allow-modals"
+            allow="cross-origin-resource-policy cross-origin; fullscreen"
+            style="border:none; width:100%; height:100vh"
+        ></iframe>
+    </div>
+
+</div>
+{% endblock %}

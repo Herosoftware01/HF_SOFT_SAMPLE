@@ -1,0 +1,297 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+<!-- AG Grid CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css" />
+
+<style>
+      .ag-theme-alpine .ag-cell[col-id="img_fpath"] {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 0 !important;
+  }
+ 
+    /* Cell focused (selected cell) */
+    .ag-cell-focus {
+      outline: none !important; /* remove default focus ring */
+      background-color: #fbbf24 !important; /* Tailwind yellow-400 */
+      color: black !important;
+      font-weight: bold;
+    }
+
+    /* Highlight only matched text inside cell */
+    .search-highlight {
+      background-color: #facc15; /* Tailwind yellow-400 */
+      color: black;
+      font-weight: bold;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+
+    #myGrid {
+      height: 700px;
+      width: 100%; /* Ensure grid takes full width */
+      box-sizing: border-box;
+    }
+
+    /* Optional: hide horizontal scrollbar nicely */
+    #myGrid::-webkit-scrollbar {
+      height: 8px;
+    }
+    #myGrid::-webkit-scrollbar-thumb {
+      background: #cbd5e1; /* Tailwind slate-300 */
+      border-radius: 4px;
+    }
+     .multi-line-cell.no-gap {
+      text-align: center!important;
+      line-height: 0.8;        /* tighter line spacing */
+      margin: 0;
+      padding: 10px;
+      margin-top: 6px;
+      }
+
+  .multi-line-cell.no-gap strong,
+  .multi-line-cell.no-gap span {
+      display: block;
+      margin: 0;
+      padding: 0;
+  }
+</style>
+
+<!-- Main container for the grid -->
+<div class="bg-gray-100 p-6">
+
+  <h1 class="text-2xl font-semibold mb-4 text-end">T Buyer Table</h1>
+
+  <!-- Global filter input -->
+  <input
+    type="text"
+    id="globalFilter"
+    placeholder="Search all columns..."
+    class="mb-4 p-2 border border-gray-300 rounded w-full max-w-md"
+  />
+  <div id="rowCount" class="py-2 text-gray-700 font-semibold text-end"></div>
+  
+  <div class="overflow-auto w-full max-w-full">
+    <div id="myGrid" class="ag-theme-alpine shadow-lg rounded-lg"></div>
+  </div>
+</div>
+
+
+  <!-- AG Grid JS -->
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const existingDataMap = new Map();
+  const gridDiv = document.querySelector('#myGrid');
+
+  // Utility: Highlight matching text
+  const highlightMatch = (value, filterText) => {
+    if (!filterText) return value;
+    const regex = new RegExp(`(${filterText})`, 'gi');
+    return String(value).replace(regex, '<span class="search-highlight">$1</span>');
+  };
+
+  // Custom cell renderer
+  const createRenderer = (field) => {
+    return (params) => {
+      const globalText = document.getElementById('globalFilter').value.toLowerCase();
+      const colFilterModel = params.api.getFilterModel()[field];
+      let matchText = '';
+
+      if (colFilterModel && colFilterModel.filter) {
+        matchText = colFilterModel.filter.toLowerCase();
+      } else if (globalText) {
+        matchText = globalText;
+      }
+
+      return matchText
+        ? highlightMatch(params.value, matchText)
+        : params.value;
+    };
+  };
+            function imageCellRenderer(params) {
+        if (!params.value) return '';
+        return `<img src="${params.value}" alt="image" style="width: 140px; height: 140px; object-fit: contain;" class="justify-center"/>`;
+      }
+
+  // Column Definitions with cellRenderer
+  const columnDefs = [
+    {
+            headerName: 'z_o_yy_findt_dir_sty_uom_pty',
+            field: 'buyer', 
+            // *** UPDATED THIS FUNCTION ***
+            valueGetter: (params) => {
+              // Combine ALL fields shown in the renderer into one string for filtering
+              const type = params.data.final_year_delivery ?? '';
+              const weight = params.data.director_sample_order ?? '';
+              const rf_tot_qty = params.data.styleid ?? '';
+              const type1 = params.data.production_type_inside_outside ?? '';
+              return `${type} ${weight} ${rf_tot_qty} ${type1}`;
+            },
+            cellRenderer: (params) => {
+              const type = highlightRenderer({ ...params, value: params.data.final_year_delivery });
+              const weight = highlightRenderer({ ...params, value: params.data.director_sample_order });
+              const rf_tot_qty = highlightRenderer({ ...params, value: params.data.styleid });
+              const rf_tot_qty1 = highlightRenderer({ ...params, value: params.data.production_type_inside_outside });
+              return `<div class="multi-line-cell p-0 no-gap text-center"><strong>${type}</strong><br><span>${weight}</span><br><span>${rf_tot_qty}</span><br><span>${rf_tot_qty1}</span></div>`;
+            },
+            filter: 'agTextColumnFilter',
+            floatingFilter: true,
+            autoHeight: true,
+            flex: 1,      
+            minWidth: 150,
+          },
+           {
+          headerName: 'Image',
+          field: 'mainimagepath',
+          filter: 'agTextColumnFilter',
+          floatingFilter: true,
+          flex: 1,
+          minWidth: 150,
+          cellRenderer: imageCellRenderer,
+          sortable: false,
+          filterParams: { suppressFilterButton: true }
+        },
+           {
+  
+            headerName: 'z_o_dd_ord_findt_buy_mer_qty',
+            field: 'merch', 
+            // *** UPDATED THIS FUNCTION ***
+            valueGetter: (params) => {
+              // Combine ALL fields shown in the renderer into one string for filtering
+              const type = params.data.jobno_oms ?? '';
+              const weight = params.data.final_delivery_date ?? '';
+              const rf_tot_qty = params.data.buyer ?? '';
+              const type1 = params.data.merch ?? '';
+              const weight1 = params.data.production_unit ?? '';
+              const rf_tot_qty1 = params.data.quantity ?? '';
+              return `${type} ${weight} ${rf_tot_qty} ${type1} ${weight1} ${rf_tot_qty1}`;
+            },
+            cellRenderer: (params) => {
+              const type = highlightRenderer({ ...params, value: params.data.jobno_oms });
+              const weight = highlightRenderer({ ...params, value: params.data.final_delivery_date });
+              const rf_tot_qty = highlightRenderer({ ...params, value: params.data.buyer });
+              const rf_tot_qty1 = highlightRenderer({ ...params, value: params.data.merch });
+              const rf_tot_qty2 = highlightRenderer({ ...params, value: params.data.production_unit });
+              const rf_tot_qty11 = highlightRenderer({ ...params, value: params.data.quantity });
+              return `<div class="multi-line-cell p-0 no-gap text-center"><strong>${type}</strong><br><span>${weight}</span><br><span>${rf_tot_qty}-${rf_tot_qty1}</span><br><span>${rf_tot_qty2}</span><br><span>${rf_tot_qty11}</span></div>`;
+            },
+            filter: 'agTextColumnFilter',
+            floatingFilter: true,
+            autoHeight: true,
+            flex: 1,
+            minWidth: 150,
+          },
+    { headerName: 'u46', field: 'u46', cellRenderer: createRenderer('u46'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 100 },
+    { headerName: 'abc', field: 'abc', cellRenderer: createRenderer('abc'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 100 },
+    { headerName: 'jobno_oms', field: 'jobno_oms', cellRenderer: createRenderer('jobno_oms'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 150 },
+     { headerName: 'mainimagepath', field: 'mainimagepath', cellRenderer: createRenderer('mainimagepath'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 150 },
+    { headerName: 'reference', field: 'reference', cellRenderer: createRenderer('reference'), filter: 'agTextColumnFilter', floatingFilter: true, cellStyle: { 'white-space': 'normal', 'word-wrap': 'break-word','line-height': '1.2' }, minWidth: 150},
+    { headerName: 'final_delivery_date', field: 'final_delivery_date', cellRenderer: createRenderer('final_delivery_date'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 150},
+    { headerName: 'no', field: 'no', cellRenderer: createRenderer('no'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 100 },
+    { headerName: 'order_follow_up', field: 'order_follow_up', cellRenderer: createRenderer('order_follow_up'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 150 },
+    { headerName: 'production_unit', field: 'production_unit', cellRenderer: createRenderer('production_unit'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 150 },
+    { headerName: 'quality_controller', field: 'quality_controller', cellRenderer: createRenderer('quality_controller'), filter: 'agTextColumnFilter', floatingFilter: true, minWidth: 150},
+  ];
+
+  function updateRowCount() {
+      if (gridOptions.api) {
+          const displayedCount = gridOptions.api.getDisplayedRowCount();
+          const totalCount = existingDataMap.size;
+          const rowCountElement = document.getElementById('rowCount');
+          
+          if (displayedCount === totalCount) {
+              rowCountElement.textContent = `Total Rows: ${totalCount}`;
+          } else {
+              rowCountElement.textContent = `Showing ${displayedCount} of ${totalCount} rows`;
+          }
+      }
+  }
+  
+  const gridOptions = {
+    columnDefs,
+    defaultColDef: {
+      sortable: true,
+      filter: true,
+      floatingFilter: true,
+      flex: 1,
+      minWidth: 120, // Increased default minWidth slightly
+      resizable: true,
+    },
+    rowSelection: 'multiple',
+    animateRows: true,
+    getRowId: params => params.data.jobno_oms,
+    rowData: [],
+    onFilterChanged: () => {
+      gridOptions.api.refreshCells({ force: true });
+    },
+    onModelUpdated: () => {
+        updateRowCount();
+    }
+  };
+
+  new agGrid.Grid(gridDiv, gridOptions);
+
+  async function fetchData() {
+    try {
+      const response = await fetch('/Allotpen/');
+      const newData = await response.json();
+
+      const inserts = [];
+      const updates = [];
+
+      for (const row of newData) {
+        const oldRow = existingDataMap.get(row.jobno_oms);
+        const newString = JSON.stringify(row);
+
+        if (!oldRow) {
+          inserts.push(row);
+        } else if (JSON.stringify(oldRow) !== newString) {
+          updates.push(row);
+        }
+
+        existingDataMap.set(row.jobno_oms, row);
+      }
+
+      if (inserts.length || updates.length) {
+        gridOptions.api.applyTransaction({ add: inserts, update: updates });
+        gridOptions.api.refreshCells({ force: true });
+      }
+    } catch (error) {
+      console.error('Error fetching buyers:', error);
+    }
+  }
+
+  function highlightRenderer(params) {
+  const globalText = document.getElementById('globalFilter')?.value?.toLowerCase() || '';
+  const colFilterModel = params.api.getFilterModel()[params.colDef.field];
+  let matchText = '';
+
+  if (colFilterModel && colFilterModel.filter) {
+    matchText = colFilterModel.filter.toLowerCase();
+  } else if (globalText) {
+    matchText = globalText;
+  }
+
+  if (!matchText || !params.value) return params.value;
+
+  const regex = new RegExp(`(${matchText})`, 'gi');
+  return String(params.value).replace(regex, '<span class="search-highlight">$1</span>');
+}
+
+  // Global filter input
+  document.querySelector('#globalFilter').addEventListener('input', e => {
+    gridOptions.api.setQuickFilter(e.target.value);
+    gridOptions.api.refreshCells({ force: true });
+  });
+
+  fetchData();
+  setInterval(fetchData, 2000);
+});
+</script>
+
+{% endblock %}

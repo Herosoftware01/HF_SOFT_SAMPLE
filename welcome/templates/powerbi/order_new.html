@@ -1,0 +1,353 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css"
+  />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css"
+  />
+
+  <style>
+.ag-row.row-sample {
+  background-color: #bbeecc !important; /* red-500 */
+  color: rgb(0, 0, 0) !important;
+}
+
+.ag-row.row-order {
+  background-color: #ebc9c1 !important; /* green-500 */
+  color: rgb(8, 8, 8) !important;
+}
+
+    .ag-theme-alpine .ag-cell[col-id="img_fpath"] {
+        /* display: flex !important; */
+        justify-content: center !important;
+        align-items: center !important;
+        padding: 0 !important;
+    }
+    /* Row selected */
+    .ag-row-selected .ag-cell {
+      background-color: #bfdbfe !important; /* Tailwind blue-200 */
+    }
+ 
+.multi-line-cell.no-gap {
+  text-align: center!important;
+  line-height: 0.8;        /* tighter line spacing */
+  margin: 0;
+  padding: 10px;
+  margin-top: 6px;
+}
+
+.multi-line-cell.no-gap strong,
+.multi-line-cell.no-gap span {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+    /* Cell focused (selected cell) */
+    .ag-cell-focus {
+      outline: none !important; /* remove default focus ring */
+      background-color: #fbbf24 !important; /* Tailwind yellow-400 */
+      color: black !important;
+      font-weight: bold;
+    }
+
+    /* Highlight only matched text inside cell */
+    .search-highlight {
+      background-color: #facc15; /* Tailwind yellow-400 */
+      color: black;
+      font-weight: bold;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+
+#myGrid {
+  height: 700px;
+  width: 100%;
+  min-width: 1500px;
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+    /* Optional: hide horizontal scrollbar nicely */
+    #myGrid::-webkit-scrollbar {
+      height: 8px;
+    }
+    #myGrid::-webkit-scrollbar-thumb {
+      background: #cbd5e1; /* Tailwind slate-300 */
+      border-radius: 4px;
+    }
+  </style>
+
+<div class="bg-gray-100 p-1 container mx-auto justify-center">
+
+  <h1 class="text-xl font-semibold text-left ml-14">PowerBi / Order Data</h1>
+
+<div id="rowCount" class="text-gray-700 font-semibold text-left ml-14"></div>
+  <!-- Global filter input -->
+  <input
+    type="text"
+    id="globalFilter"
+    placeholder="Search all columns..."
+    class="mb-2 border border-gray-300 rounded w-full max-w-md"
+  />
+
+    <div class="overflow-x-auto w-full">
+      <div id="myGrid" class="ag-theme-alpine shadow-lg rounded-lg min-w-[640px]"></div>
+    </div>
+
+  <!-- AG Grid JS -->
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', async function () {
+      const gridDiv = document.querySelector('#myGrid');
+
+      let currentGlobalFilter = '';
+      let currentColumnFilters = {};
+
+      function highlightRenderer(params) {
+        if (!params.value) return '';
+
+        const cellValue = params.value.toString();
+
+        const filterTexts = [];
+
+        if (currentGlobalFilter) filterTexts.push(currentGlobalFilter);
+
+        if (currentColumnFilters[params.colDef.field]) {
+          filterTexts.push(currentColumnFilters[params.colDef.field]);
+        }
+
+        if (filterTexts.length === 0) {
+          return cellValue;
+        }
+
+        const escapedFilters = filterTexts.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        const regex = new RegExp(escapedFilters.join('|'), 'gi');
+
+        let result = '';
+        let lastIndex = 0;
+        let match;
+
+        while ((match = regex.exec(cellValue)) !== null) {
+          const index = match.index;
+          result += cellValue.substring(lastIndex, index);
+          result += `<span class="search-highlight">${cellValue.substr(index, match[0].length)}</span>`;
+          lastIndex = index + match[0].length;
+        }
+        result += cellValue.substring(lastIndex);
+
+        return result;
+      }
+
+      function imageCellRenderer(params) {
+        if (!params.value) return '';
+        return `<img src="${params.value}" alt="image" style="width: 140px; height: 140px; object-fit: contain;" class="justify-center"/>`;
+      }
+
+      const columnDefs = [
+        
+        {
+          headerName: 'Image',
+          field: 'mainimagepath',
+          filter: 'agTextColumnFilter',
+          floatingFilter: true,
+          flex: 1,
+          minWidth: 70,
+          cellRenderer: imageCellRenderer,
+          sortable: false,
+          filterParams: { suppressFilterButton: true } // optional, images may not need filtering UI
+        },
+        {
+            headerName: 'finaldelvdate',
+            field: 'finaldelvdate', // ✅ Needed for filtering base
+            valueGetter: (params) => {
+              // ✅ Return combined string for filtering
+              const type = params.data.finaldelvdate ?? '';
+              const weight = params.data.orderno ?? '';
+              const rf_tot_qty = params.data.quantity ?? '';
+              return `${type} ${weight}`;
+            },
+            cellRenderer: (params) => {
+              const type = highlightRenderer({ ...params, value: params.data.finaldelvdate });
+              const weight = highlightRenderer({ ...params, value: params.data.orderno });
+              const rf_tot_qty = highlightRenderer({ ...params, value: params.data.quantity });
+              return `<div class="multi-line-cell p-0 no-gap text-center"><strong>${type}</strong><br><span>${weight}</span><br><span>${rf_tot_qty}</span></div>`;
+            },
+            filter: 'agTextColumnFilter',
+            floatingFilter: true,
+            autoHeight: false,
+            flex: 1,
+            minWidth: 150,
+        },
+        {
+            headerName: 'pono',
+            field: 'pono', // ✅ Needed for filtering base
+            valueGetter: (params) => {
+              // ✅ Return combined string for filtering
+              const type = params.data.pono ?? '';
+              const weight = params.data.stylename ?? '';
+              const rf_tot_qty = params.data.styledesc ?? '';
+              return `${type} ${weight}`;
+            },
+            cellRenderer: (params) => {
+              const type = highlightRenderer({ ...params, value: params.data.pono });
+              const weight = highlightRenderer({ ...params, value: params.data.stylename });
+              const rf_tot_qty = highlightRenderer({ ...params, value: params.data.styledesc });
+              return `<div class="multi-line-cell p-0 no-gap text-center"><strong>${type}</strong><br><span>${weight}</span><br><span>${rf_tot_qty}</span></div>`;
+            },
+            filter: 'agTextColumnFilter',
+            floatingFilter: true,
+            autoHeight: true,
+            flex: 1,
+            minWidth: 150,
+        },
+        {
+          headerName: 'year',
+          field: 'year',
+          filter: 'agTextColumnFilter',
+          floatingFilter: true,
+          flex: 1,
+          minWidth: 150,
+          cellRenderer: highlightRenderer
+        },
+        {
+          headerName: 'date',
+          field: 'date',
+          filter: 'agNumberColumnFilter',
+          floatingFilter: true,
+          maxWidth: 100,
+          flex: 0,
+          cellRenderer: highlightRenderer
+        },
+        {
+          headerName: 'customerid',
+          field: 'customerid',
+          filter: 'agTextColumnFilter',
+          floatingFilter: true,
+          flex: 1,
+          minWidth: 150,
+          cellRenderer: highlightRenderer
+        },
+        {
+          headerName: 'reference',
+          field: 'reference',
+          filter: 'agTextColumnFilter',
+          floatingFilter: true,
+          flex: 1,
+          minWidth: 150,
+          cellRenderer: highlightRenderer
+        },
+          
+      ];
+
+      
+
+      const gridOptions = {
+        columnDefs: columnDefs,
+        defaultColDef: {
+          sortable: true,
+          filter: true,
+          floatingFilter: true,
+          flex: 1,
+          minWidth: 120,
+          resizable: true,
+          editable: false,
+        },
+        rowSelection: 'multiple',
+        suppressRowClickSelection: true,
+        enableCellTextSelection: true,
+        animateRows: true,
+        rowData: null,
+        suppressCellFocus: false,
+
+
+        
+        // ✅ Add this part
+        getRowClass: (params) => {
+          const val = (params.data?.director_sample_order || '').toString().toLowerCase();
+          if (val.includes('sample')) return 'row-sample';
+          if (val.includes('order')) return 'row-order';
+          return '';
+        },
+
+      };
+      new agGrid.Grid(gridDiv, gridOptions);
+
+      try {
+        const response = await fetch('http://127.0.0.1:8000/order1234/');
+        if (!response.ok) throw new Error('Network response was not ok');
+
+        const data = await response.json();
+        document.getElementById('rowCount').innerText = `Total Rows: ${data.length}`;
+        gridOptions.api.setRowData(data);
+
+        // Auto-size columns to fit grid width initially
+        // gridOptions.api.sizeColumnsToFit();
+
+        if (window.innerWidth >= 1024) {
+          gridOptions.api.sizeColumnsToFit(); // Only on larger screens
+        }
+
+        // Set column visibility for responsive
+        updateColumnVisibility();
+      } catch (error) {
+        console.error('Failed to fetch data:', error);
+      }
+
+      
+      // Filter changed listener for highlighting text
+      gridOptions.api.addEventListener('filterChanged', () => {
+        currentColumnFilters = {};
+        const filterModel = gridOptions.api.getFilterModel();
+
+        for (const colId in filterModel) {
+          if (!filterModel[colId]) continue;
+
+          if (filterModel[colId].filter != null) {
+            currentColumnFilters[colId] = filterModel[colId].filter.toString().toLowerCase();
+          } else if (
+            filterModel[colId].filterType === 'number' &&
+            filterModel[colId].type === 'equals' &&
+            filterModel[colId].filter !== undefined
+          ) {
+            currentColumnFilters[colId] = filterModel[colId].filter.toString().toLowerCase();
+          }
+        }
+        gridOptions.api.refreshCells({ force: true });
+      });
+
+      // Global filter input listener
+      const globalFilterInput = document.querySelector('#globalFilter');
+      globalFilterInput.addEventListener('input', function (event) {
+        currentGlobalFilter = event.target.value.toLowerCase();
+        gridOptions.api.setQuickFilter(currentGlobalFilter);
+        gridOptions.api.refreshCells({ force: true });
+      });
+
+      // Responsive: auto resize columns on window resize
+      window.addEventListener('resize', () => {
+        if (gridOptions.api) {
+          gridOptions.api.sizeColumnsToFit();
+          updateColumnVisibility();
+        }
+      });
+
+      // Responsive: hide some columns on small screens
+      function updateColumnVisibility() {
+        const isSmallScreen = window.innerWidth < 640; // Tailwind 'sm' breakpoint
+
+        if (!gridOptions.columnApi) return;
+
+        gridOptions.columnApi.setColumnVisible('process', !isSmallScreen);
+        gridOptions.columnApi.setColumnVisible('gsm', !isSmallScreen);
+      }
+    });
+  </script>
+</div>
+{% endblock %}

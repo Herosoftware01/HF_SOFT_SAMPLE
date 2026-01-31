@@ -1,0 +1,393 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Joining Dashboard{% endblock %}
+
+{% block content %}
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+<style>
+    body {
+        font-family: 'Inter', sans-serif;
+        background-color: #f1f5f9; /* Slate 100 */
+        overflow: hidden; /* Prevent body scroll */
+    }
+
+    /* Custom Scrollbar */
+    .custom-scrollbar::-webkit-scrollbar {
+        height: 8px;
+        width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+
+    /* Table Navigation */
+    .table-cell-selected {
+        background-color: #e0e7ff !important;
+        outline: 2px solid #4f46e5;
+        outline-offset: -2px;
+        color: #312e81;
+    }
+    .table-navigable:focus { outline: none; }
+    
+    /* Navigation Indicator */
+    .cell-navigation-indicator {
+        position: fixed; bottom: 20px; right: 20px;
+        background-color: rgba(15, 23, 42, 0.9);
+        color: white; padding: 8px 16px; border-radius: 99px;
+        font-size: 12px; font-weight: 500; z-index: 1000;
+        opacity: 0; transform: translateY(20px);
+        transition: all 0.3s ease; pointer-events: none;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+    .cell-navigation-indicator.show { opacity: 1; transform: translateY(0); }
+</style>
+
+<div class="flex flex-col h-screen overflow-hidden bg-slate-100">
+
+    <nav class="bg-white border-b border-slate-200 z-30 flex-none">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-600 p-2 rounded-lg">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 tracking-tight">Joining Dashboard</h1>
+                        <p class="text-xs text-slate-500 font-medium">New Employee Onboarding</p>
+                    </div>
+                </div>
+
+                <div class="hidden lg:flex items-center gap-3">
+                     <a href="{% url 'attendance:home' %}" class="text-slate-500 hover:text-indigo-600 font-medium text-sm transition-colors">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> Back to Dashboard
+                    </a>
+                </div>
+
+                <div class="flex items-center lg:hidden">
+                    <button onclick="toggleFilterModal()" class="p-2 text-slate-600 hover:bg-slate-100 rounded-md relative">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hidden lg:block bg-white border-b border-slate-200 shadow-sm z-20 flex-none">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <form method="get" id="filterForm" class="flex items-end gap-3 flex-wrap">
+                
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Unit</label>
+                    <select id="unitSelect" name="unit" onchange="submitForm()" class="w-40 text-sm border-slate-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL" {% if unit == 'ALL' %}selected{% endif %}>All Units</option>
+                        {% for dept in departments %}
+                            <option value="{{ dept }}" {% if unit == dept %}selected{% endif %}>{{ dept }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Date Range</label>
+                    <div class="flex items-center gap-2 bg-slate-50 p-1 rounded-md border border-slate-300">
+                        <input type="date" id="fromDate" name="start" value="{{ start|default:'' }}" onchange="submitForm()" class="border-0 bg-transparent text-xs font-medium text-slate-700 focus:ring-0 p-1 w-[105px]">
+                        <span class="text-slate-400 text-xs">to</span>
+                        <input type="date" id="toDate" name="end" value="{{ end|default:'' }}" onchange="submitForm()" class="border-0 bg-transparent text-xs font-medium text-slate-700 focus:ring-0 p-1 w-[105px]">
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pb-1">
+                    <button type="button" onclick="setDateRange(1)" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-full hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition">1M</button>
+                    <button type="button" onclick="setDateRange(3)" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-full hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition">3M</button>
+                    <button type="button" onclick="setToday()" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-full hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition">Today</button>
+                </div>
+
+                <div class="ml-auto flex gap-2">
+                    <button type="button" onclick="clearFilters()" class="text-sm text-rose-500 hover:text-rose-700 font-medium px-3 py-2">
+                        Reset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <main class="flex-1 flex flex-col min-h-0 w-full max-w-8xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        
+        <div class="flex-none grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between group">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Joining</p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1">{{ total_joins }}</h3>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                    <i class="fa-solid fa-user-plus"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between group">
+                <div class="overflow-hidden">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Selected Unit</p>
+                    <h3 class="text-xl font-bold text-slate-800 mt-1 truncate">{{ unit }}</h3>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors flex-shrink-0">
+                    <i class="fa-solid fa-building"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex-none bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden flex flex-col">
+            
+            <div class="flex-none px-6 py-3 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Joining List</h2>
+                <div class="flex gap-2">
+                    <button onclick="exportExcel()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">
+                        <i class="fa-solid fa-file-excel"></i> Export
+                    </button>
+                </div>
+            </div>
+
+            <div class="h-[500px] overflow-auto custom-scrollbar relative bg-white">
+                <table id="joiningTable" class="w-full text-left border-collapse border border-slate-300 table-navigable" tabindex="0">
+                    <thead class="bg-slate-50 sticky top-0 z-10 shadow-sm">
+                        <tr>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider border border-slate-300 w-12 text-center bg-slate-50">No</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider border border-slate-300 w-20 bg-slate-50">ID</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider border border-slate-300 w-16 text-center bg-slate-50">Photo</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider border border-slate-300 bg-slate-50">Name</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider border border-slate-300 bg-slate-50">Designation</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider border border-slate-300 bg-slate-50">Department</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase tracking-wider border border-slate-300 w-32 bg-slate-50">Joining Date</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white">
+                        {% for employee in rows %}
+                        <tr class="hover:bg-slate-50 transition-colors group border-b border-slate-200">
+                            <td class="px-4 py-3 text-sm text-slate-500 font-mono text-center border border-slate-300">{{ forloop.counter }}</td>
+                            <td class="px-4 py-3 text-sm font-medium text-indigo-600 border border-slate-300">{{ employee.code }}</td>
+                            <td class="px-4 py-2 border border-slate-300 text-center">
+                                {% if employee.photo %}
+                                    <img src="{{ employee.photo }}" alt="Photo" class="w-8 h-8 rounded-full mx-auto object-cover border border-slate-200 shadow-sm">
+                                {% else %}
+                                    <div class="w-8 h-8 rounded-full mx-auto bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 border border-slate-200">
+                                        {{ employee.name|slice:":2"|upper }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-sm font-medium text-slate-800 border border-slate-300">{{ employee.name|default:"-" }}</td>
+                            <td class="px-4 py-3 text-sm text-slate-600 border border-slate-300">{{ employee.category|default:"-" }}</td>
+                            <td class="px-4 py-3 text-sm text-slate-600 border border-slate-300">{{ employee.dept|default:"-" }}</td>
+                            <td class="px-4 py-3 text-sm font-bold text-slate-700 border border-slate-300">
+                                {% if employee.joindt %}{{ employee.joindt|date:"d/m/Y" }}{% else %}-{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="px-6 py-20 text-center border border-slate-300">
+                                <div class="flex flex-col items-center justify-center">
+                                    <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mb-4">
+                                        <i class="fa-solid fa-folder-open text-slate-300 text-2xl"></i>
+                                    </div>
+                                    <h3 class="text-lg font-medium text-slate-900">No records found</h3>
+                                    <p class="text-slate-500 text-sm mt-1">Try adjusting your filters.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="block lg:hidden space-y-4 p-4">
+                    {% for employee in rows %}
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                        <div class="flex items-center space-x-3 mb-3">
+                            {% if employee.photo %}
+                                <img src="{{ employee.photo }}" class="w-10 h-10 rounded-full object-cover">
+                            {% else %}
+                                <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 font-bold text-sm">
+                                    {{ employee.name|slice:":2"|upper }}
+                                </div>
+                            {% endif %}
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-sm">{{ employee.name }}</h4>
+                                <p class="text-xs text-indigo-600 font-mono">{{ employee.code }}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 mb-3 bg-slate-50 p-2 rounded-lg">
+                            <div><span class="text-slate-400">Desig:</span> {{ employee.category }}</div>
+                            <div><span class="text-slate-400">Dept:</span> {{ employee.dept }}</div>
+                        </div>
+                        
+                        <div class="border-t border-slate-100 pt-2 flex justify-between items-center">
+                            <span class="text-xs text-slate-400">Joined On</span>
+                            <span class="text-sm font-bold text-emerald-600">
+                                {% if employee.joindt %}{{ employee.joindt|date:"d/m/Y" }}{% else %}-{% endif %}
+                            </span>
+                        </div>
+                    </div>
+                    {% empty %}
+                        <div class="text-center py-10 text-slate-400">No records found</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div id="navigationIndicator" class="cell-navigation-indicator">
+    <i class="fa-solid fa-keyboard mr-2"></i> Navigation Active
+</div>
+
+<div id="filterModal" class="fixed inset-0 z-50 hidden transition-opacity duration-300">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="toggleFilterModal()"></div>
+    <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl max-h-[85vh] overflow-y-auto transform transition-transform duration-300 shadow-2xl">
+        <div class="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+            <h2 class="text-lg font-bold text-slate-800">Filter Records</h2>
+            <button onclick="toggleFilterModal()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form method="get" class="p-6 space-y-5">
+            <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-500 uppercase">Unit</label>
+                <select name="unit" class="w-full rounded-lg border-slate-200 py-3 text-sm bg-slate-50">
+                    <option value="ALL">All</option>
+                    {% for dept in departments %}
+                        <option value="{{ dept }}" {% if unit == dept %}selected{% endif %}>{{ dept }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                    <label class="text-xs font-bold text-slate-500 uppercase">From</label>
+                    <input type="date" name="start" value="{{ start|default:'' }}" class="w-full rounded-lg border-slate-200 py-3 text-sm bg-slate-50">
+                </div>
+                <div class="space-y-1.5">
+                    <label class="text-xs font-bold text-slate-500 uppercase">To</label>
+                    <input type="date" name="end" value="{{ end|default:'' }}" class="w-full rounded-lg border-slate-200 py-3 text-sm bg-slate-50">
+                </div>
+            </div>
+
+            <button type="submit" class="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-200">Apply Filters</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // --- Logic & Controller ---
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeTableNavigation();
+        const fromInput = document.getElementById('fromDate');
+        const toInput = document.getElementById('toDate');
+        const today = new Date().toISOString().split('T')[0];
+        if(fromInput) fromInput.max = today;
+        if(toInput) toInput.max = today;
+    });
+
+    function submitForm() { document.getElementById('filterForm').submit(); }
+    
+    function clearFilters() { 
+        document.getElementById('unitSelect').selectedIndex = 0;
+        document.getElementById('fromDate').value = '';
+        document.getElementById('toDate').value = '';
+        submitForm();
+    }
+    
+    function toggleFilterModal() { document.getElementById('filterModal').classList.toggle('hidden'); }
+
+    // Date Helpers
+    function setDateRange(months) {
+        const today = new Date();
+        const to = today.toISOString().split('T')[0];
+        const from = new Date(today.setMonth(today.getMonth() - months)).toISOString().split('T')[0];
+        document.getElementById('fromDate').value = from;
+        document.getElementById('toDate').value = to;
+        submitForm();
+    }
+    function setToday() {
+        const t = new Date().toISOString().split('T')[0];
+        document.getElementById('fromDate').value = t;
+        document.getElementById('toDate').value = t;
+        submitForm();
+    }
+
+    // Export Logic
+    function exportExcel() {
+        const table = document.getElementById('joiningTable');
+        const clone = table.cloneNode(true);
+        // Remove image column (index 2) for export
+        const rows = clone.querySelectorAll('tr');
+        rows.forEach(row => {
+            if(row.cells.length > 2) row.deleteCell(2);
+        });
+        const wb = XLSX.utils.table_to_book(clone, {sheet: "Joining Report"});
+        XLSX.writeFile(wb, "Joining_Report.xlsx");
+    }
+
+    // Standard Table Navigation
+    let currentRow = -1, currentCol = -1;
+    function initializeTableNavigation() {
+        const table = document.getElementById('joiningTable');
+        if(!table) return;
+        
+        const rows = table.querySelectorAll('tbody tr');
+        rows.forEach((row, rIdx) => {
+            Array.from(row.cells).forEach((cell, cIdx) => {
+                cell.onclick = () => selectCell(rIdx, cIdx);
+            });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if(e.key.startsWith('Arrow')) {
+                const maxR = rows.length - 1;
+                const maxC = rows[0].cells.length - 1;
+                if(currentRow === -1) { currentRow=0; currentCol=0; }
+                
+                if(e.key === 'ArrowDown' && currentRow < maxR) currentRow++;
+                if(e.key === 'ArrowUp' && currentRow > 0) currentRow--;
+                if(e.key === 'ArrowRight' && currentCol < maxC) currentCol++;
+                if(e.key === 'ArrowLeft' && currentCol > 0) currentCol--;
+                
+                selectCell(currentRow, currentCol);
+                e.preventDefault();
+            }
+        });
+    }
+
+    function selectCell(r, c) {
+        document.querySelectorAll('.table-cell-selected').forEach(el => el.classList.remove('table-cell-selected'));
+        const table = document.getElementById('joiningTable');
+        const target = table.rows[r+1]?.cells[c]; // +1 for thead
+        if(target) {
+            target.classList.add('table-cell-selected');
+            target.scrollIntoView({block:'nearest'});
+            currentRow = r; currentCol = c;
+            
+            // Show indicator
+            const ind = document.getElementById('navigationIndicator');
+            ind.classList.add('show');
+            setTimeout(() => ind.classList.remove('show'), 2000);
+        }
+    }
+</script>
+{% endblock %}

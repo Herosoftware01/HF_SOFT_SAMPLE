@@ -1,0 +1,328 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Workforce Trends{% endblock %}
+
+{% block content %}
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Hide default checkbox/radio */
+    .toggle-checkbox:checked + div {
+        background-color: #eff6ff; /* Blue-50 */
+        border-color: #3b82f6;
+        color: #1d4ed8;
+    }
+    .toggle-checkbox:checked + div .dot {
+        background-color: #3b82f6;
+    }
+    
+    /* Segmented Control Active State */
+    .segment-radio:checked + span {
+        background-color: white;
+        color: #1e40af;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+</style>
+
+<div class="min-h-screen p-4 lg:p-6 space-y-6">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        
+        <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-5">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-indigo-50 text-indigo-600 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m8-2h2m-2-4h2m-7-4h3m20 0h-3" /></svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800">Unit Analytics</h1>
+                    <p class="text-xs text-gray-500 font-medium">Workforce Movement by Unit</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <a href="{% url 'attendance:workforce_trends' %}" class="px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-sm font-medium transition-colors">
+                    Category View
+                </a>
+                <a href="{% url 'attendance:home' %}" class="px-4 py-2 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors">
+                    Back
+                </a>
+                <a href="?range=1M" class="px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg text-sm font-medium transition-colors">
+                    Reset
+                </a>
+            </div>
+        </div>
+
+        <div class="h-px bg-gray-100 w-full mb-5"></div>
+
+        <div class="flex flex-col lg:flex-row justify-between items-center gap-4">
+            
+            <div class="flex bg-gray-100 p-1 rounded-lg self-start lg:self-center">
+                <a href="?range=1M&start_date={{ filters.start_date }}&end_date={{ filters.end_date }}" class="rangeBtn px-4 py-1.5 text-xs font-medium text-gray-500 rounded-md hover:text-gray-900 transition-all">1M</a>
+                <a href="?range=6M&start_date={{ filters.start_date }}&end_date={{ filters.end_date }}" class="rangeBtn px-4 py-1.5 text-xs font-medium text-gray-500 rounded-md hover:text-gray-900 transition-all">6M</a>
+                <a href="?range=1Y&start_date={{ filters.start_date }}&end_date={{ filters.end_date }}" class="rangeBtn px-4 py-1.5 text-xs font-medium text-gray-500 rounded-md hover:text-gray-900 transition-all">1Y</a>
+                <a href="?range=MAX&start_date={{ filters.start_date }}&end_date={{ filters.end_date }}" class="rangeBtn px-4 py-1.5 text-xs font-medium text-gray-500 rounded-md hover:text-gray-900 transition-all">MAX</a>
+            </div>
+
+            <form id="dateForm" method="GET" class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                
+                <div class="relative group">
+                    <select name="unit" onchange="document.getElementById('dateForm').submit();" class="pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 cursor-pointer font-medium appearance-none min-w-[140px]">
+                        <option value="ALL" {% if filters.unit == 'ALL' %}selected{% endif %}>All Units</option>
+                        {% for u in units %}
+                        <option value="{{ u }}" {% if filters.unit == u %}selected{% endif %}>{{ u }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-gray-500">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                </div>
+
+                <div class="flex items-center bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
+                    <input type="date" name="start_date" value="{{ filters.start_date }}" onchange="document.getElementById('dateForm').submit();" 
+                           class="bg-transparent border-none text-gray-600 text-xs font-medium focus:ring-0 py-2 pl-3">
+                    <span class="text-gray-400 px-1 text-xs">to</span>
+                    <input type="date" name="end_date" value="{{ filters.end_date }}" onchange="document.getElementById('dateForm').submit();" 
+                           class="bg-transparent border-none text-gray-600 text-xs font-medium focus:ring-0 py-2 pr-3">
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+            <h2 class="text-lg font-bold text-gray-800">Filtered Trend Analysis</h2>
+            
+            <div class="flex gap-3">
+                <label class="cursor-pointer select-none">
+                    <input type="checkbox" id="toggleJoins" checked class="toggle-checkbox hidden">
+                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 transition-all shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-blue-500 dot"></span> Joins
+                    </div>
+                </label>
+                <label class="cursor-pointer select-none">
+                    <input type="checkbox" id="toggleResigns" checked class="toggle-checkbox hidden">
+                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 transition-all shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-slate-500 dot"></span> Resigns
+                    </div>
+                </label>
+            </div>
+        </div>
+        <div id="unitTrendChart" class="w-full"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+            <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                <h2 class="text-lg font-bold text-gray-800">Totals per Unit</h2>
+                
+                <div class="flex gap-2">
+                    <label class="cursor-pointer select-none">
+                        <input type="checkbox" id="toggleUnitJoins" checked class="toggle-checkbox hidden">
+                        <div class="px-3 py-1.5 rounded-lg border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-500 hover:bg-white transition-all">Joins</div>
+                    </label>
+                    <label class="cursor-pointer select-none">
+                        <input type="checkbox" id="toggleUnitResigns" checked class="toggle-checkbox hidden">
+                        <div class="px-3 py-1.5 rounded-lg border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-500 hover:bg-white transition-all">Resigns</div>
+                    </label>
+                </div>
+            </div>
+            <div id="unitTotalsChart"></div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+            <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                <h2 class="text-lg font-bold text-gray-800">Unit Comparison Timeline</h2>
+                
+                <div class="bg-gray-100 p-1 rounded-lg flex">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="unitDay" value="joins" checked class="segment-radio hidden" onchange="renderUnitDaily('joins')">
+                        <span class="block px-4 py-1.5 text-xs font-medium rounded-md text-gray-500 transition-all text-center">Joins</span>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="unitDay" value="resigns" class="segment-radio hidden" onchange="renderUnitDaily('resigns')">
+                        <span class="block px-4 py-1.5 text-xs font-medium rounded-md text-gray-500 transition-all text-center">Resigns</span>
+                    </label>
+                </div>
+            </div>
+            <div id="unitDailyChart"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const X_TS = {{ x_ts|safe }};
+    const JOINS = {{ join_series|safe }};
+    const RESIGNS = {{ resign_series|safe }};
+    
+    const UNITS = {{ units|safe }};
+    const UNIT_JOIN_VALS = {{ unit_join_vals|safe }};
+    const UNIT_RESIGN_VALS = {{ unit_resign_vals|safe }};
+    
+    const DAY_LABELS = {{ day_labels|safe }};
+    const UNIT_DAILY_JOIN_SERIES = {{ unit_daily_join_series|safe }};
+    const UNIT_DAILY_RESIGN_SERIES = {{ unit_daily_resign_series|safe }};
+</script>
+
+<script>
+    // 1. Highlight Active Range
+    const activeRange = "{{ filters.range }}";
+    document.querySelectorAll(".rangeBtn").forEach(btn => {
+        if (btn.textContent.trim().toUpperCase() === activeRange) {
+            btn.classList.remove('text-gray-500', 'bg-transparent');
+            btn.classList.add('bg-white', 'text-blue-600', 'shadow-sm', 'font-bold', 'ring-1', 'ring-black/5');
+        }
+    });
+
+    // Chart Global Config
+    const fontFamily = "'Inter', sans-serif";
+    const colors = {
+        blue: '#3b82f6',
+        darkBlue: '#1d4ed8',
+        slate: '#94a3b8',
+        darkSlate: '#475569',
+        grid: '#f1f5f9'
+    };
+
+    // 2. MAIN UNIT TREND CHART
+    const joinPoints = X_TS.map((x,i)=>[x,JOINS[i]]);
+    const resignPoints = X_TS.map((x,i)=>[x,RESIGNS[i]]);
+
+    const unitTrendChart = new ApexCharts(document.querySelector("#unitTrendChart"), {
+        chart: {
+            height: 380,
+            type: 'line',
+            stacked: false,
+            fontFamily: fontFamily,
+            toolbar: { show: false }
+        },
+        series: [
+            { name: 'Joins', type: 'bar', data: joinPoints },
+            { name: 'Join Trend', type: 'line', data: joinPoints },
+            { name: 'Resigns', type: 'bar', data: resignPoints },
+            { name: 'Resign Trend', type: 'line', data: resignPoints }
+        ],
+        colors: [colors.blue, colors.darkBlue, colors.slate, colors.darkSlate],
+        stroke: { width: [0, 3, 0, 3], curve: 'smooth' },
+        plotOptions: { bar: { columnWidth: "45%", borderRadius: 4 } },
+        dataLabels: {
+            enabled: true,
+            enabledOnSeries: [0, 2],
+            formatter: val => (val > 0 ? val : ""),
+            offsetY: -8,
+            style: { fontSize: "11px", fontWeight: "700", colors: [colors.darkSlate] }
+        },
+        markers: { size: 0, hover: { size: 5 } },
+        xaxis: {
+            type: 'datetime',
+            labels: { rotate: -45, style: { fontSize: "11px", colors: colors.slate, fontFamily: fontFamily } },
+            axisBorder: { show: false },
+            axisTicks: { show: false }
+        },
+        yaxis: { labels: { style: { colors: colors.slate, fontSize: "11px", fontFamily: fontFamily } } },
+        grid: { borderColor: colors.grid, strokeDashArray: 4 },
+        legend: { position: "bottom", markers: { radius: 12 }, fontSize: '13px' }
+    });
+    unitTrendChart.render();
+
+    document.getElementById('toggleJoins').addEventListener('change', (e) => {
+        const action = e.target.checked ? 'showSeries' : 'hideSeries';
+        unitTrendChart[action]('Joins');
+        unitTrendChart[action]('Join Trend');
+    });
+    document.getElementById('toggleResigns').addEventListener('change', (e) => {
+        const action = e.target.checked ? 'showSeries' : 'hideSeries';
+        unitTrendChart[action]('Resigns');
+        unitTrendChart[action]('Resign Trend');
+    });
+
+    // 3. UNIT TOTALS (Prepending logic preserved)
+    const UNITS_ALL = ["ALL UNIT", ...UNITS];
+    const TOTAL_JOINS = UNIT_JOIN_VALS.reduce((a,b)=> a+b, 0);
+    const TOTAL_RESIGNS = UNIT_RESIGN_VALS.reduce((a,b)=> a+b, 0);
+    const UNIT_JOIN_ALL = [TOTAL_JOINS, ...UNIT_JOIN_VALS];
+    const UNIT_RESIGN_ALL = [TOTAL_RESIGNS, ...UNIT_RESIGN_VALS];
+
+    const unitTotalsChart = new ApexCharts(document.querySelector("#unitTotalsChart"), {
+        chart: { type: 'bar', height: 380, fontFamily: fontFamily, toolbar: { show: false } },
+        series: [
+            { name: 'Joins', data: UNIT_JOIN_ALL },
+            { name: 'Resigns', data: UNIT_RESIGN_ALL }
+        ],
+        colors: [colors.blue, colors.slate], // Explicitly set colors to match theme
+        xaxis: { 
+            categories: UNITS_ALL,
+            labels: { style: { colors: colors.slate, fontSize: '11px', fontFamily: fontFamily } },
+            axisBorder: { show: false },
+            axisTicks: { show: false }
+        },
+        grid: { borderColor: colors.grid, strokeDashArray: 4 },
+        plotOptions: { bar: { columnWidth: '50%', borderRadius: 4 } },
+        dataLabels: { enabled: true, formatter: val => (val > 0 ? val : ""), offsetY: -20, style: { colors: [colors.darkSlate], fontSize: '10px' } },
+        legend: { position: "bottom", markers: { radius: 12 } }
+    });
+    unitTotalsChart.render();
+
+    function refreshUnitTotals(){
+        const s = [];
+        if(document.getElementById('toggleUnitJoins').checked) s.push({name:'Joins', data: UNIT_JOIN_ALL});
+        if(document.getElementById('toggleUnitResigns').checked) s.push({name:'Resigns', data: UNIT_RESIGN_ALL});
+        unitTotalsChart.updateSeries(s);
+    }
+    document.getElementById('toggleUnitJoins').addEventListener('change', refreshUnitTotals);
+    document.getElementById('toggleUnitResigns').addEventListener('change', refreshUnitTotals);
+
+    // 4. UNIT DAILY TREND
+    let unitDailyChart;
+
+    function renderUnitDaily(type) {
+        if(unitDailyChart) unitDailyChart.destroy();
+        const src = (type==="joins") ? UNIT_DAILY_JOIN_SERIES : UNIT_DAILY_RESIGN_SERIES;
+
+        const series = src.map(u => ({
+            name: u.name,
+            type: "line",
+            data: u.data
+        }));
+
+        // Dynamic palette
+        const palette = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6'];
+
+        unitDailyChart = new ApexCharts(document.querySelector("#unitDailyChart"), {
+            chart: { height: 380, type: "line", fontFamily: fontFamily, toolbar: { show: false } },
+            series: series,
+            colors: palette,
+            xaxis: { 
+                type: 'datetime', 
+                categories: DAY_LABELS, 
+                labels: { rotate: -45, style: { colors: colors.slate, fontSize: '11px', fontFamily: fontFamily } },
+                axisBorder: { show: false },
+                axisTicks: { show: false }
+            },
+            stroke: { curve: 'smooth', width: 2 },
+            grid: { borderColor: colors.grid, strokeDashArray: 4 },
+            legend: { position: "bottom", markers: { radius: 12 } },
+            dataLabels: { enabled: false }
+        });
+        unitDailyChart.render();
+    }
+
+    // Initial render
+    renderUnitDaily("joins");
+</script>
+
+{% endblock %}

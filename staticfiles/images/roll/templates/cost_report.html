@@ -1,0 +1,74 @@
+{% extends 'mains.html' %}
+{% block content %}
+
+<div class="p-6 bg-gray-100 min-h-screen">
+
+    <h2 class="text-3xl font-bold mb-6 text-gray-800">
+        Cost Report - {{ selected_date }}
+    </h2>
+
+    <div>
+        <a href="{% url 'machine_report' machine_id  %}">
+            <button class="bg-red-400 text-white px-4 py-2 rounded">Back</button>
+        </a>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="min-w-full border border-gray-300 rounded-lg shadow-sm bg-white text-sm">
+            <thead class="bg-gray-200 text-gray-700 uppercase text-xs tracking-wider">
+                <tr>
+                    <th class="border px-4 py-2">Machine</th>
+                    <th class="border px-4 py-2">Employee ID 1</th>
+                    <th class="border px-4 py-2">Helper ID 2</th>
+                    <th class="border px-4 py-2">Employee Name</th>
+                    <th class="border px-4 py-2">Helper Name</th>
+                    <th class="border px-4 py-2">Employee Shift</th>
+                    <th class="border px-4 py-2">Helper Shift</th>
+                    <th class="border px-4 py-2">Employee Wage</th>
+                    <th class="border px-4 py-2">Helper Wage</th>
+                    <th class="border px-4 py-2">Total Salary</th>
+                    <th class="border px-4 py-2">Roll Kg</th>
+                    <th class="border px-4 py-2">Cost Kg</th>
+                    <th class="border px-4 py-2">P & L</th>   
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for row in final_data %}
+                <tr class="transition-colors duration-200
+                    {% if row.diff >= 0 %}
+                        bg-green-100 hover:bg-green-200
+                    {% else %}
+                        bg-red-100 hover:bg-red-200
+                    {% endif %}">
+                    <td class="border px-4 py-2 text-center">{{ row.machine }}</td>
+                    <td class="border px-4 py-2 text-center">{{ row.emp1_id }}</td>
+                    <td class="border px-4 py-2 text-center">{{ row.emp2_id }}</td>
+                    <td class="border px-4 py-2">{{ row.emp1_name }}</td>
+                    <td class="border px-4 py-2">{{ row.emp2_name }}</td>
+                    <td class="border px-4 py-2 text-center">{{ row.emp1_sv }}</td>
+                    <td class="border px-4 py-2 text-center">{{ row.emp2_sv }}</td>
+                    <td class="border px-4 py-2 text-right">{{ row.emp1_amt|floatformat:2 }}</td>
+                    <td class="border px-4 py-2 text-right">{{ row.emp2_amt|floatformat:2 }}</td>
+                    <td class="border px-4 py-2 text-right font-semibold">{{ row.total_sal|floatformat:2 }}</td>
+                    <td class="border px-4 py-2 text-right">{{ row.weight|floatformat:2 }}</td>
+                    <td class="border px-4 py-2 text-right">{{ row.cost|floatformat:2 }}</td>
+                    <!-- <td class="border px-4 py-2 text-right font-semibold">{{ row.diff|floatformat:2 }}</td> -->
+                    <td class="border px-4 py-2 text-right font-semibold 
+                        {% if row.diff < 0 %}text-red-500{% else %}text-green-500{% endif %}">
+                        {{ row.diff|floatformat:2 }}
+                    </td>
+         
+                </tr>
+                {% empty %}
+                <tr>
+                    <td class="border px-4 py-4 text-center" colspan="13">
+                        No data found for this date.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

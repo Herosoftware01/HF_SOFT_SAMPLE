@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AG Grid Full Filters</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+    #myGrid {
+      height: 100%;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+
+<div id="myGrid"></div>
+
+<script>
+/* ------------------------------------------
+   GLOBAL GRID OPTIONS
+-------------------------------------------*/
+const gridOptions = {
+  
+  sideBar: "filters",  // Right-side filter panel
+  animateRows: true,
+
+  columnDefs: [
+    // { field: "c1", headerName: "Date", filter: "agDateColumnFilter", floatingFilter: true,cellRenderer: "agGroupCellRenderer"  },
+    {
+  field: "c1",
+  headerName: "Date",
+  filter: "agTextColumnFilter",
+  floatingFilter: true,
+  cellRenderer: "agGroupCellRenderer",
+
+  // Convert RAW value → dd/mm/yyyy
+  valueGetter: (params) => {
+    if (!params.data?.c1) return null;
+
+    const d = new Date(params.data.c1);
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+
+    return `${day}/${month}/${year}`;
+  },
+
+  // Display the converted value
+  valueFormatter: (params) => params.value,
+
+  // Ensure GROUPING works
+  keyCreator: (params) => params.value,
+
+  // Optional: correct sorting for dd/mm/yyyy format
+  comparator: (a, b) => {
+    const [d1, m1, y1] = a.split("/").map(Number);
+    const [d2, m2, y2] = b.split("/").map(Number);
+    return new Date(y1, m1 - 1, d1) - new Date(y2, m2 - 1, d2);
+  }
+},
+    { field: "e1", headerName: "Dept", filter: "agTextColumnFilter", floatingFilter: true },
+    { field: "b1", headerName: "Emp Id", filter: "agNumberColumnFilter", floatingFilter: true },
+    { field: "a1", headerName: "Name", filter: "agTextColumnFilter", floatingFilter: true},
+    { field: "g1", headerName: "Shift", filter: "agTextColumnFilter", floatingFilter: true},
+    { field: "h1", headerName: "Total Mins", filter: "agTextColumnFilter", floatingFilter: true},
+    { field: "f1", headerName: "Minutes", filter: "agNumberColumnFilter", floatingFilter: true },
+    { field: "d1", headerName: "Pers", filter: "agNumberColumnFilter", floatingFilter: true },
+  ],
+
+  defaultColDef: {
+    flex: 1,
+    filter: true,
+    floatingFilter: true,
+    wrapText: true, autoHeight: true, editable: true,
+    enableRowGroup: true, enablePivot: true, enableValue: true,
+  },
+  sideBar: {
+        toolPanels: [
+            {
+                id: 'columns',
+                labelDefault: 'Columns',
+                labelKey: 'columns',
+                iconKey: 'columns',
+                toolPanel: 'agColumnsToolPanel',
+            },
+            {
+                id: 'filters',
+                labelDefault: 'Filters',
+                labelKey: 'filters',
+                iconKey: 'filter',
+                toolPanel: 'agFiltersToolPanel',
+            },
+        ],
+        defaultToolPanel: null // <-- this keeps sidebar closed initially
+    },
+
+  masterDetail: true,
+  groupDefaultExpanded: 0,
+
+  /* ------------------------------------------
+     LEVEL 2 DETAILS GRID
+  -------------------------------------------*/
+  detailCellRendererParams: {
+    detailGridOptions: {
+      columnDefs: [
+        { field: "a2", headerName: "Jobno", filter: "agTextColumnFilter", floatingFilter: true, cellRenderer: "agGroupCellRenderer" },
+        { field: "b2", headerName: "Top/Bottom", filter: "agTextColumnFilter", floatingFilter: true },
+        { field: "d2", headerName: "Process Des", filter: "agTextColumnFilter", floatingFilter: true },
+        { field: "c2", headerName: "Prod Qty", filter: "agNumberColumnFilter", floatingFilter: true },
+        { field: "e2", headerName: "Minutes", filter: "agNumberColumnFilter", floatingFilter: true }
+      ],
+
+      defaultColDef: {
+        flex: 1,
+        filter: true,
+        floatingFilter: true
+      },
+
+      masterDetail: true,
+      groupDefaultExpanded: 0,
+      detailRowHeight: 240,
+
+      /* ------------------------------------------
+         LEVEL 3 DETAILS GRID
+      -------------------------------------------*/
+      detailCellRendererParams: {
+        detailGridOptions: {
+          columnDefs: [
+            { field: "a3", headerName: "Top/Bottom", filter: "agTextColumnFilter", floatingFilter: true, cellRenderer: "agGroupCellRenderer" },
+            { field: "b3", headerName: "Jobno", filter: "agTextColumnFilter", floatingFilter: true },
+            { field: "c3", headerName: "More", filter: "agTextColumnFilter", floatingFilter: true }
+          ],
+          defaultColDef: {
+            flex: 1,
+            filter: true,
+            floatingFilter: true
+          }
+        },
+
+        getDetailRowData(params) {
+          params.successCallback(params.data.children);
+        }
+      }
+    },
+
+    getDetailRowData(params) {
+      params.successCallback(params.data.children);
+    }
+  }
+};
+
+/* ------------------------------------------
+   LOAD API DATA
+-------------------------------------------*/
+async function loadGridData() {
+  try {
+    const res = await fetch("http://10.1.21.13:7004/grid_api/");
+    const apiData = await res.json();
+
+    // Convert API JSON → AG Grid structure
+    const rowData = apiData.map(emp => ({
+      a1: emp.name,
+      b1: emp.id,
+      e1: emp.dept,
+      c1: emp.dt,
+      d1: emp.pers,
+      f1: emp.m,
+      g1: emp.sv,
+      h1: emp.mins,
+
+      children: Object.values(
+        emp.details.reduce((acc, d) => {
+          if (!acc[d.jobno]) {
+            acc[d.jobno] = {
+              a2: d.jobno,
+              b2: d.topbottom_des,
+              c2: d.prodqty,
+              d2: d.process_des,
+              e2: d.m,
+              children: []
+            };
+          }
+
+          acc[d.jobno].children.push({
+            a3: d.topbottom_des,
+            b3: d.jobno,
+            c3: d.jobno
+          });
+
+          return acc;
+        }, {})
+      )
+    }));
+
+    // Load Data into Grid
+    agGrid.createGrid(document.querySelector("#myGrid"), {
+      ...gridOptions,
+      rowData
+    });
+
+
+  } catch (error) {
+    console.error("API LOAD ERROR:", error);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadGridData);
+</script>
+
+</body>
+</html>

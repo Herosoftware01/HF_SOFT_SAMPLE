@@ -1,0 +1,796 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Attendance Dashboard{% endblock %}
+
+{% block content %}
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+
+<style>
+    .chart-toggle-btn {
+        background-color: var(--gray-100);
+        color: var(--gray-600);
+        border: 1px solid var(--gray-200);
+        transition: all 0.2s;
+    }
+
+    .chart-toggle-btn:hover {
+        background-color: var(--gray-200);
+    }
+
+    .chart-toggle-btn.active {
+        background-color: var(--white);
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.1);
+        border-color: transparent;
+        font-weight: bold;
+        text-decoration: none;
+        border-color: var(--blue-200);
+    }
+    /* Add this for Sundays */
+    .sunday-row, 
+    .sunday-row td {
+        background-color: #fee2e2 !important; /* Light Red */
+        color: #991b1b !important; /* Dark Red Text */
+    }
+    
+    /* Optional: Highlight Holidays yellow */
+    .holiday-row,
+    .holiday-row td {
+        background-color: #fef9c3 !important;
+        color: #854d0e !important;
+    }
+</style>
+
+<div class="p-4 lg:p-8 space-y-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+        <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
+            <div class="flex items-center gap-3">
+                <div class="p-3 bg-indigo-50 rounded-lg text-indigo-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800 tracking-tight">Emp Attendance Dashboard</h1>
+                    <p class="text-sm text-gray-500">Overview for <span class="font-semibold text-indigo-600">{{ unit }}</span></p>
+                </div>
+            </div>
+
+            <form method="get" id="filterForm" class="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+                <div class="relative group">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m8-2h2m-2-4h2m-7-4h3m20 0h-3" /></svg>
+                    </div>
+                    <select name="dept" onchange="submitForm()" class="pl-9 pr-8 py-2 bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full hover:bg-gray-100 transition-colors cursor-pointer font-medium">
+                        <option value="ALL" {% if unit == 'ALL' %}selected{% endif %}>All Units</option>
+                        <option value="CUTTING" {% if unit == 'CUTTING' %}selected{% endif %}>Cutting</option>
+                        <option value="UNIT-1" {% if unit == 'UNIT-1' %}selected{% endif %}>Unit 1</option>
+                        <option value="UNIT-2" {% if unit == 'UNIT-2' %}selected{% endif %}>Unit 2</option>
+                        <option value="UNIT-3" {% if unit == 'UNIT-3' %}selected{% endif %}>Unit 3</option>
+                        <option value="UNIT-4" {% if unit == 'UNIT-4' %}selected{% endif %}>Unit 4</option>
+                        <option value="Training Instutite" {% if unit == 'Training Instutite' %}selected{% endif %}>Unit 5 (Training)</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
+                    <input type="date" name="startDate" value="{{ default_start }}" onchange="submitForm()" class="bg-transparent border-none text-gray-600 text-sm focus:ring-0 py-2 pl-3">
+                    <span class="text-gray-400 px-1">-</span>
+                    <input type="date" name="endDate" value="{{ default_end }}" onchange="submitForm()" class="bg-transparent border-none text-gray-600 text-sm focus:ring-0 py-2 pr-3">
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="flex bg-gray-100 p-1 rounded-lg">
+                        <button type="button" onclick="setDateRange(1)" class="px-3 py-1.5 text-xs font-medium text-gray-600 rounded-md hover:bg-white hover:shadow-sm transition-all">1M</button>
+                        <button type="button" onclick="setDateRange(6)" class="px-3 py-1.5 text-xs font-medium text-gray-600 rounded-md hover:bg-white hover:shadow-sm transition-all">6M</button>
+                    </div>
+                    <button type="button" onclick="clearFilters()" class="flex items-center gap-1.5 bg-white border border-gray-300 text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-all shadow-sm group">
+                        Clear
+                    </button>
+                </div>
+
+                <div class="h-6 w-px bg-gray-200 mx-1"></div>
+
+                <button type="button" onclick="exportAttendanceExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors flex items-center gap-2">
+                    Excel
+                </button>
+                <a href="{% url 'attendance:oneday' %}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors flex items-center gap-2">
+                    <span>Today</span>
+                </a>
+                 <a href="{% url 'attendance:home' %}" class="bg-white border border-gray-200 hover:bg-gray-50 text-gray-600 px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-colors flex items-center gap-2">
+                    <span>Back</span>
+                </a>
+            </form>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-[450px]">
+            <div class="px-5 py-4 border-b border-gray-100 font-bold text-gray-700 bg-white">Daily Attendance Log</div>
+            <div class="custom-scrollbar overflow-auto flex-1 relative w-full">
+                <table class="w-full text-center text-sm font-sans" id="attendanceTable">
+                    <thead class="bg-gray-50 sticky top-0 shadow-sm ring-1 ring-gray-100 z-10">
+                        <tr class="text-xs uppercase text-gray-500 font-bold tracking-wider">
+                            <th rowspan="2" class="px-4 py-3 bg-gray-50 text-left sticky left-0 z-20">Date</th>
+                            <th rowspan="2" class="px-4 py-3 text-gray-800 bg-gray-50">Total</th>
+                            <th colspan="2" class="px-4 py-2 text-emerald-600 bg-gray-50 border-b border-gray-200">Present</th>
+                            <th colspan="2" class="px-4 py-2 text-rose-600 bg-gray-50 border-b border-gray-200">Absent</th>
+                            <th colspan="2" class="px-4 py-2 text-orange-600 bg-gray-50 border-b border-gray-200">Leave</th>
+                            <th colspan="2" class="px-4 py-2 text-purple-600 bg-gray-50 border-b border-gray-200">Tailor</th>
+                            <th colspan="2" class="px-4 py-2 text-pink-600 bg-gray-50 border-b border-gray-200">Non-Tailor</th>
+                        </tr>
+                        <tr class="text-[10px] uppercase text-gray-400 font-bold bg-gray-50">
+                            <th class="py-2">Count</th><th class="py-2">%</th>
+                            <th class="py-2">Count</th><th class="py-2">%</th>
+                            <th class="py-2">Count</th><th class="py-2">%</th>
+                            <th class="py-2">Count</th><th class="py-2">%</th>
+                            <th class="py-2">Count</th><th class="py-2">%</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 bg-white">
+                        {% for row in data %}
+                        <tr class="hover:bg-gray-50 transition-colors group">
+                            <td class="px-4 py-3 date-cell sticky left-0 bg-white group-hover:bg-gray-50 border-r border-gray-100 font-medium text-gray-600 text-left" 
+                                data-original-date="{{ row.date }}">
+                                {{ row.date }}
+                            </td>
+                            
+                            <td class="px-3 py-3 font-extrabold text-gray-800 text-base">{{ row.total }}</td>
+                            
+                            <td class="px-2 py-3 text-emerald-600 font-bold text-sm cursor-pointer hover:underline" 
+                                onclick="openPresentModal('{{ row.date }}', '{{ unit }}')">
+                                {{ row.present }}
+                            </td>
+                            <td class="px-2 py-3">
+                                <span class="bg-emerald-100 text-emerald-700 px-2 py-1 rounded-md text-xs font-bold shadow-sm">
+                                    {{ row.present_pct }}%
+                                </span>
+                            </td>
+                            
+                            <td class="px-2 py-3 text-rose-600 font-bold text-sm cursor-pointer hover:underline" 
+                                onclick="openAbsentModal('{{ row.date }}', '{{ unit }}')">
+                                {{ row.absent }}
+                            </td>
+                            <td class="px-2 py-3">
+                                <span class="bg-rose-100 text-rose-700 px-2 py-1 rounded-md text-xs font-bold shadow-sm">
+                                    {{ row.absent_pct }}%
+                                </span>
+                            </td>
+                            
+                            <td class="px-2 py-3 text-orange-600 font-bold text-sm">{{ row.le }}</td>
+                            <td class="px-2 py-3">
+                                <span class="bg-orange-100 text-orange-700 px-2 py-1 rounded-md text-xs font-bold shadow-sm">
+                                    {{ row.le_pct }}%
+                                </span>
+                            </td>
+
+                            <td class="px-2 py-3 text-purple-600 font-bold text-sm">{{ row.tlv }}</td>
+                            <td class="px-2 py-3">
+                                <span class="bg-purple-100 text-purple-700 px-2 py-1 rounded-md text-xs font-bold shadow-sm">
+                                    {{ row.tlv_pct }}%
+                                </span>
+                            </td>
+
+                            <td class="px-2 py-3 text-pink-600 font-bold text-sm">{{ row.ntlv }}</td>
+                            <td class="px-2 py-3">
+                                <span class="bg-pink-100 text-pink-700 px-2 py-1 rounded-md text-xs font-bold shadow-sm">
+                                    {{ row.ntlv_pct }}%
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="sticky bottom-0 z-20 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+                        <tr class="bg-gray-100 font-bold text-xs uppercase tracking-wide border-t border-gray-200">
+                            <td class="px-4 py-4 text-left text-gray-600 sticky left-0 bg-gray-100">Average</td>
+
+                            <td id="sumTotal" class="text-gray-500 text-base ">0</td>
+                            
+                            <td id="sumPresent" class="text-emerald-600 ">0</td>
+                            <td class="py-3"><span id="avgPresentPct" class="bg-emerald-200 text-emerald-800 px-2 py-1 rounded-md">0%</span></td>
+
+                            <td id="sumAbsent" class="text-rose-600 font-bold">0</td>
+                            <td class="py-3"><span id="avgAbsentPct" class="bg-rose-200 text-rose-800 px-2 py-1 rounded-md">0%</span></td>
+
+                            <td id="sumLe" class="text-orange-600 font-bold">0</td>
+                            <td class="py-3"><span id="avgLePct" class="bg-orange-200 text-orange-800 px-2 py-1 rounded-md">0%</span></td>
+
+                            <td id="sumTlv" class="text-purple-600 font-bold">0</td>
+                            <td class="py-3"><span id="avgTlvPct" class="bg-purple-200 text-purple-800 px-2 py-1 rounded-md">0%</span></td>
+
+                            <td id="sumNtlv" class="text-pink-600 font-bold">0</td>
+                            <td class="py-3"><span id="avgNtlvPct" class="bg-pink-200 text-pink-800 px-2 py-1 rounded-md">0%</span></td>
+                        </tr>
+                    </tfoot>
+                </table>
+                
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col p-5 h-[450px]">
+            <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center justify-center gap-2 shrink-0">
+                <span class="w-2 h-6 bg-blue-500 rounded-full"></span>
+                Onroll Trends
+            </h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="totalChart"></canvas>
+            </div>
+            <div class="mt-4 flex flex-wrap justify-center gap-2 pt-3 border-t border-gray-50 shrink-0" id="totalChartControls">
+                <button onclick="toggleDataset('totalChart', 0)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="totalChart" data-dataset="0">
+                    <span class="w-2.5 h-2.5 bg-blue-500 rounded-full mr-2"></span>Total
+                </button>
+                <button onclick="toggleDataset('totalChart', 1)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="totalChart" data-dataset="1">
+                    <span class="w-2.5 h-2.5 bg-blue-700 rounded-full mr-2"></span>Trend
+                </button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button onclick="toggleDataset('totalChart', 2)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="totalChart" data-dataset="2">
+                    <span class="w-2.5 h-2.5 bg-gray-400 rounded-full mr-2"></span>Tailor
+                </button>
+                <button onclick="toggleDataset('totalChart', 3)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="totalChart" data-dataset="3">
+                    <span class="w-2.5 h-2.5 bg-gray-500 rounded-full mr-2"></span>Tailor Trend               
+                 </button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button onclick="toggleDataset('totalChart', 4)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="totalChart" data-dataset="4">
+                    <span class="w-2.5 h-2.5 bg-purple-500 rounded-full mr-2"></span>Non-Tailor
+                </button>
+                <button onclick="toggleDataset('totalChart', 5)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="totalChart" data-dataset="5">
+                    <span class="w-2.5 h-2.5 bg-purple-400 rounded-full mr-2"></span>Non-Tailor Trend
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col p-5 h-[450px]">
+            <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <span class="w-2 h-6 bg-emerald-500 rounded-full"></span>
+                Present Stats
+            </h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="presentChart"></canvas>
+            </div>
+            <div class="mt-4 flex flex-wrap justify-center gap-2 pt-3 border-t border-gray-50" id="presentChartControls">
+                <button onclick="toggleDataset('presentChart', 0)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="presentChart" data-dataset="0">
+                    <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full mr-2"></span>Present
+                </button>
+                <button onclick="toggleDataset('presentChart', 1)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="presentChart" data-dataset="1">
+                    <span class="w-2.5 h-2.5 bg-emerald-700 rounded-full mr-2"></span>Trend
+                </button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button onclick="toggleDataset('presentChart', 2)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="presentChart" data-dataset="2">
+                    <span class="w-2.5 h-2.5 bg-gray-400 rounded-full mr-2"></span>Tailor
+                </button>
+                <button onclick="toggleDataset('presentChart', 3)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="presentChart" data-dataset="3">
+                        <span class="w-2.5 h-2.5 bg-gray-400 rounded-full mr-2"></span>Tailor Trend
+                </button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button onclick="toggleDataset('presentChart', 4)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="presentChart" data-dataset="4">
+                    <span class="w-2.5 h-2.5 bg-purple-500 rounded-full mr-2"></span>Non-Tailor
+                </button>
+                <button onclick="toggleDataset('presentChart', 5)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="presentChart" data-dataset="5">
+                    <span class="w-2.5 h-2.5 bg-purple-400 rounded-full mr-2"></span>Non Tailor Trend
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col p-5 h-[450px]">
+            <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <span class="w-2 h-6 bg-rose-500 rounded-full"></span>
+                Absent Stats
+            </h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="absentChart"></canvas>
+            </div>
+            <div class="mt-4 flex flex-wrap justify-center gap-2 pt-3 border-t border-gray-50" id="absentChartControls">
+                <button onclick="toggleDataset('absentChart', 0)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="absentChart" data-dataset="0">
+                    <span class="w-2.5 h-2.5 bg-rose-500 rounded-full mr-2"></span>Absent
+                </button>
+                <button onclick="toggleDataset('absentChart', 1)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="absentChart" data-dataset="1">
+                    <span class="w-2.5 h-2.5 bg-rose-700 rounded-full mr-2"></span>Trend
+                </button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button onclick="toggleDataset('absentChart', 2)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="absentChart" data-dataset="2">
+                    <span class="w-2.5 h-2.5 bg-gray-400 rounded-full mr-2"></span>Tailor
+                </button>
+                <button onclick="toggleDataset('absentChart', 3)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="absentChart" data-dataset="3">
+                     <span class="w-2.5 h-2.5 bg-gray-400 rounded-full mr-2"></span>Tailor Trend
+                </button>
+                <div class="w-px h-4 bg-gray-300 mx-1"></div>
+                <button onclick="toggleDataset('absentChart', 4)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="absentChart" data-dataset="4">
+                    <span class="w-2.5 h-2.5 bg-purple-500 rounded-full mr-2"></span>Non-Tailor
+                </button>
+                <button onclick="toggleDataset('absentChart', 5)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="absentChart" data-dataset="5">
+                     <span class="w-2.5 h-2.5 bg-purple-400 rounded-full mr-2"></span>Non-Tailor Trend
+                </button>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 lg:col-span-2">
+            <h2 class="text-lg font-bold text-gray-800 mb-4 text-center">Comprehensive Analysis</h2>
+            <div class="relative w-full h-[340px]"> <canvas id="combinedChart"></canvas> </div>
+            <div class="mt-6 flex flex-wrap justify-center gap-3" id="combinedChartControls">
+                <button onclick="toggleDataset('combinedChart', 0)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="combinedChart" data-dataset="0">
+                    <span class="w-2.5 h-2.5 bg-blue-500 rounded-full mr-2"></span>Total
+                </button>
+                <button onclick="toggleDataset('combinedChart', 2)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="combinedChart" data-dataset="2">
+                    <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full mr-2"></span>Present
+                </button>
+                <button onclick="toggleDataset('combinedChart', 4)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="combinedChart" data-dataset="4">
+                    <span class="w-2.5 h-2.5 bg-rose-500 rounded-full mr-2"></span>Absent
+                </button>
+                <button onclick="toggleDataset('combinedChart', 6)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="combinedChart" data-dataset="6">
+                    <span class="w-2.5 h-2.5 bg-orange-400 rounded-full mr-2"></span>Tailor
+                </button>
+                <button onclick="toggleDataset('combinedChart', 8)" class="chart-toggle-btn px-3 py-1.5 rounded-full text-xs font-medium flex items-center" data-chart="combinedChart" data-dataset="8">
+                    <span class="w-2.5 h-2.5 bg-purple-500 rounded-full mr-2"></span>Non Tailor
+                </button>
+                </div>
+        </div>
+    </div>
+</div>
+
+<div id="absentModal" class="fixed inset-0 z-[100] hidden" role="dialog" aria-modal="true">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" onclick="closeModal()"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 animate-in fade-in zoom-in duration-200 flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-4 border-b pb-4 shrink-0">
+                <h3 class="text-xl font-bold text-gray-800" id="modalTitle">Absent Details</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <div class="overflow-y-auto custom-scrollbar relative flex-1">
+                <table class="w-full text-sm text-left border-none border-collapse">
+                    <thead class="bg-gray-50 text-gray-600 uppercase text-[11px] font-bold sticky top-0 z-20 shadow-sm ring-1 ring-gray-200">
+                        <tr><th class="px-4 py-3 bg-gray-50">Photo</th>
+                        <th class="px-4 py-3 bg-gray-50">Code</th>
+                        <th class="px-4 py-3 bg-gray-50">Name</th>
+                        <th class="px-4 py-3 bg-gray-50">Dept</th>
+                        <th class="px-4 py-3 bg-gray-50">Category</th>
+                    </tr>
+                    </thead>
+                    <tbody id="absentDetailsBody" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="presentModal" class="fixed inset-0 z-[100] hidden" role="dialog" aria-modal="true">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" onclick="closePresentModal()"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl max-w-5xl w-full p-6 animate-in fade-in zoom-in duration-200 flex flex-col max-h-[85vh]">
+            <div class="flex justify-between items-center mb-4 border-b pb-4 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-1.5 h-8 bg-emerald-500 rounded-full"></div>
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-800" id="presentModalTitle">Present Details</h3>
+                        <p class="text-xs text-gray-500" id="presentModalSubtitle">Loading...</p>
+                    </div>
+                </div>
+                <button onclick="closePresentModal()" class="p-2 bg-gray-50 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <div class="overflow-y-auto custom-scrollbar relative flex-1">
+                <table class="w-full text-sm text-left border-none border-collapse">
+                    <thead class="bg-emerald-50 text-emerald-800 uppercase text-[11px] font-bold sticky top-0 z-20">
+                        <tr>
+                            <th class="px-4 py-3">Photo</th>
+                            <th class="px-4 py-3">Code</th>
+                            <th class="px-4 py-3">Name</th>
+                            <th class="px-4 py-3">Dept</th>
+                            <th class="px-4 py-3">Category</th>
+                        </tr>
+                    </thead>
+                    <tbody id="presentDetailsBody" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+            <div class="mt-4 pt-3 border-t text-right">
+                <button onclick="closePresentModal()" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition-colors">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chartInstances = {};
+    const INDIAN_HOLIDAYS_2025 = {{ holidays|safe }};
+
+    // --- 1. Register the DataLabels Plugin ---
+    Chart.register(ChartDataLabels);
+
+    function normalizeDate(dateString) {
+        const date = new Date(dateString);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function isHoliday(dateString) { return INDIAN_HOLIDAYS_2025.hasOwnProperty(normalizeDate(dateString)); }
+    function getHolidayName(dateString) { return INDIAN_HOLIDAYS_2025[normalizeDate(dateString)] || null; }
+    function isSunday(dateString) { return new Date(dateString).getDay() === 0; }
+
+    function formatDateToIndian(dateString) {
+        const date = new Date(dateString);
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const year = date.getFullYear();
+        return `${day}-${month}-${year}`;
+    }
+
+    function toggleDataset(chartId, datasetIndex) {
+        const chart = chartInstances[chartId];
+        if (!chart) return;
+        const isVisible = chart.isDatasetVisible(datasetIndex);
+        chart.setDatasetVisibility(datasetIndex, !isVisible);
+        chart.update();
+        
+        // Update button visual state
+        const button = document.querySelector(`button[data-chart="${chartId}"][data-dataset="${datasetIndex}"]`);
+        if (button) button.classList.toggle('active', !isVisible);
+    }
+
+    function initializeButtonStates() {
+        Object.keys(chartInstances).forEach(chartId => {
+            const chart = chartInstances[chartId];
+            if (chart) {
+                chart.data.datasets.forEach((_, index) => {
+                    const button = document.querySelector(`button[data-chart="${chartId}"][data-dataset="${index}"]`);
+                    // Check if chart is currently visible to set active class
+                    if (button) {
+                        const isVisible = chart.isDatasetVisible(index);
+                        if(isVisible) button.classList.add('active');
+                        else button.classList.remove('active');
+                    }
+                });
+            }
+        });
+    }
+
+    function submitForm() { document.getElementById('filterForm').submit(); }
+    
+    function setDateRange(months) {
+        const today = new Date();
+        const startDate = new Date(today);
+        startDate.setMonth(today.getMonth() - months);
+        const formatDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        document.querySelector('input[name="startDate"]').value = formatDate(startDate);
+        document.querySelector('input[name="endDate"]').value = formatDate(today);
+        submitForm();
+    }
+
+    function clearFilters() {
+        const deptSelect = document.querySelector('select[name="dept"]');
+        if(deptSelect) deptSelect.value = 'ALL';
+        const startInput = document.querySelector('input[name="startDate"]');
+        const endInput = document.querySelector('input[name="endDate"]');
+        if(startInput) startInput.value = '';
+        if(endInput) endInput.value = '';
+        submitForm();
+    }
+    // --- NEW SUMMARY FUNCTION (Excludes Sundays) ---
+    function toNumber(str) {
+        if (!str) return 0;
+        // Remove % sign, trim whitespace, and parse
+        const cleanStr = str.replace('%', '').trim();
+        return parseFloat(cleanStr) || 0;
+    }
+
+    function computeAverages() {
+        const table = document.getElementById('attendanceTable');
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+
+        // Initialize accumulators
+        let count = 0;
+        let sums = {
+            total: 0,
+            present: 0, presentPct: 0,
+            absent: 0, absentPct: 0,
+            le: 0, lePct: 0,
+            tlv: 0, tlvPct: 0,
+            ntlv: 0, ntlvPct: 0
+        };
+
+        rows.forEach(row => {
+            const dateCell = row.querySelector('.date-cell');
+            if (!dateCell) return;
+            
+            // Check for Sunday using your existing helper
+            const dateStr = dateCell.getAttribute('data-original-date');
+            if (isSunday(dateStr)) return;
+
+            // Increment valid day count
+            count++;
+
+            const tds = row.querySelectorAll('td');
+            // Column Mapping based on the new HTML structure:
+            // 0:Date, 1:Total, 2:Pres, 3:Pres%, 4:Abs, 5:Abs%, 6:Le, 7:Le%, 8:Tail, 9:Tail%, 10:NT, 11:NT%
+            
+            sums.total      += toNumber(tds[1].innerText);
+            
+            sums.present    += toNumber(tds[2].innerText);
+            sums.presentPct += toNumber(tds[3].innerText); // InnerText grabs text inside <span>
+            
+            sums.absent     += toNumber(tds[4].innerText);
+            sums.absentPct  += toNumber(tds[5].innerText);
+            
+            sums.le         += toNumber(tds[6].innerText);
+            sums.lePct      += toNumber(tds[7].innerText);
+            
+            sums.tlv        += toNumber(tds[8].innerText);
+            sums.tlvPct     += toNumber(tds[9].innerText);
+            
+            sums.ntlv       += toNumber(tds[10].innerText);
+            sums.ntlvPct    += toNumber(tds[11].innerText);
+        });
+
+        // Helper to calculate average and format
+        const setAvg = (id, value, isPct = false) => {
+            const avgVal = count > 0 ? (value / count) : 0;
+            const text = isPct ? avgVal.toFixed(1) + '%' : Math.round(avgVal);
+            const el = document.getElementById(id);
+            if(el) el.innerText = text;
+        };
+
+        // Update Footer Cells
+        setAvg('sumTotal', sums.total);
+        
+        setAvg('sumPresent', sums.present);
+        setAvg('avgPresentPct', sums.presentPct, true);
+        
+        setAvg('sumAbsent', sums.absent);
+        setAvg('avgAbsentPct', sums.absentPct, true);
+        
+        setAvg('sumLe', sums.le);
+        setAvg('avgLePct', sums.lePct, true);
+        
+        setAvg('sumTlv', sums.tlv);
+        setAvg('avgTlvPct', sums.tlvPct, true);
+        
+        setAvg('sumNtlv', sums.ntlv);
+        setAvg('avgNtlvPct', sums.ntlvPct, true);
+    }
+
+    // --- INIT ---
+    document.addEventListener('DOMContentLoaded', function() {
+        // Table Formatting (Existing logic)
+        const rows = document.querySelectorAll('#attendanceTable tbody tr');
+        rows.forEach(row => {
+            const dateCell = row.querySelector('.date-cell');
+            if (!dateCell) return;
+            const originalDate = dateCell.getAttribute('data-original-date');
+            dateCell.textContent = formatDateToIndian(originalDate);
+            if (isSunday(originalDate)) row.classList.add('sunday-row');
+            if (isHoliday(originalDate)) {
+                row.classList.add('holiday-row');
+                dateCell.setAttribute('title', `Holiday: ${getHolidayName(originalDate)}`);
+            }
+        });
+
+        // CALL THE NEW FUNCTION HERE
+        computeAverages();
+
+        // Initialize Charts (Keep your existing chart logic below here...)
+        const serverData = {{ data|safe }};
+        // ... rest of your chart code ...
+    });
+
+
+    // --- MODAL LOGIC (ABSENT & PRESENT) ---
+    function openAbsentModal(date, dept) {
+        const modal = document.getElementById('absentModal');
+        const tbody = document.getElementById('absentDetailsBody');
+        document.getElementById('modalTitle').innerText = `Absent List - ${dept}`;
+        tbody.innerHTML = '<tr><td colspan="6" class="p-10 text-center text-gray-500">Fetching records...</td></tr>';
+        modal.classList.remove('hidden');
+
+        fetch(`/attendance/absent_details/?dept=${dept}&date=${date}`)
+            .then(r => r.json())
+            .then(res => renderModalTable(res, tbody))
+            .catch(err => tbody.innerHTML = `<tr><td colspan="6" class="text-center text-red-500">Error: ${err.message}</td></tr>`);
+    }
+
+    function openPresentModal(date, dept) {
+        const modal = document.getElementById('presentModal');
+        const tbody = document.getElementById('presentDetailsBody');
+        document.getElementById('presentModalTitle').innerText = "Present List";
+        document.getElementById('presentModalSubtitle').innerText = `${formatDateToIndian(date)} | ${dept}`;
+        tbody.innerHTML = '<tr><td colspan="6" class="p-10 text-center text-emerald-600 animate-pulse font-medium">Fetching records...</td></tr>';
+        modal.classList.remove('hidden');
+
+        fetch(`/attendance/present_details/?dept=${dept}&date=${date}`)
+            .then(r => r.json())
+            .then(res => renderModalTable(res, tbody, 'emerald'))
+            .catch(err => { console.error(err); tbody.innerHTML = `<tr><td colspan="6" class="text-center text-red-500">Error loading data</td></tr>`; });
+    }
+
+    function renderModalTable(res, tbody, colorTheme='gray') {
+        if (!res.data || res.data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="p-10 text-center font-medium text-gray-500">No records found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = res.data.map(emp => {
+            const photoHtml = emp.photo 
+                ? `<img src="${emp.photo}" class="h-10 w-10 rounded-full object-cover border border-${colorTheme}-200 shadow-sm" onerror="this.onerror=null; this.parentNode.innerHTML='<div class=\\'h-10 w-10 rounded-full bg-${colorTheme}-100 flex items-center justify-center text-${colorTheme}-500 text-xs font-bold\\'>${emp.name.charAt(0)}</div>';">`
+                : `<div class="h-10 w-10 rounded-full bg-${colorTheme}-100 flex items-center justify-center text-${colorTheme}-500 text-xs font-bold">${emp.name.charAt(0)}</div>`;
+            return `
+            <tr class="hover:bg-${colorTheme}-50 transition-colors border-b border-gray-100 last:border-0">
+                <td class="px-4 py-2">${photoHtml}</td>
+                <td class="px-4 py-3 font-bold text-gray-700">${emp.code}</td>
+                <td class="px-4 py-3 font-semibold text-gray-800">${emp.name}</td>
+                <td class="px-4 py-3 text-gray-500">${emp.dept || '-'}</td>
+                <td class="px-4 py-3 text-gray-500">${emp.category || '-'}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function closeModal() { document.getElementById('absentModal').classList.add('hidden'); }
+    function closePresentModal() { document.getElementById('presentModal').classList.add('hidden'); }
+
+    // --- INIT ---
+    document.addEventListener('DOMContentLoaded', function() {
+        // Table Formatting
+        const rows = document.querySelectorAll('#attendanceTable tbody tr');
+        rows.forEach(row => {
+            const dateCell = row.querySelector('.date-cell');
+            if (!dateCell) return;
+            const originalDate = dateCell.getAttribute('data-original-date');
+            dateCell.textContent = formatDateToIndian(originalDate);
+            if (isSunday(originalDate)) row.classList.add('sunday-row');
+            if (isHoliday(originalDate)) {
+                row.classList.add('holiday-row');
+                dateCell.setAttribute('title', `Holiday: ${getHolidayName(originalDate)}`);
+            }
+        });
+
+        // Initialize Charts
+        const serverData = {{ data|safe }};
+        if (serverData && serverData.length > 0) {
+            const labels = serverData.map(d => formatDateToIndian(d.date));
+            const total = serverData.map(d => d.total);
+            const present = serverData.map(d => d.present);
+            const absent = serverData.map(d => d.absent);
+            const tailor_on = serverData.map(d => d.tail_onr);
+            const non_tailor_on = serverData.map(d => d.ntail_onr);
+            const tail_pre = serverData.map(d => d.tailor);
+            const non_tail_pre = serverData.map(d => d.n_tailor);
+            const tail_abs = serverData.map(d => d.tabsent);
+            const non_tail_abs = serverData.map(d => d.ntabsent);
+            
+            // Extract Tailor (tlv) and Non-Tailor (ntlv) data
+            const tailor = serverData.map(d => d.tlv); 
+            const nonTailor = serverData.map(d => d.ntlv);
+
+            // --- 2. Configure Common Options including DataLabels ---
+            const commonOptions = {
+                responsive: true, 
+                maintainAspectRatio: false,
+                layout: {
+                    padding: { top: 25 } 
+                },
+                plugins: { 
+                    legend: { display: false },
+                    datalabels: { 
+                        anchor: "end", align: "top", offset: 2,
+                        color: '#4b5563', 
+                        font: { weight: 'bold', size: 10 },
+                        rotation: -90, formatter: v => v,
+                        formatter: function(value, context) {
+                            if (value === 0) return '';
+                            // Hide labels for Trend Lines (odd indices: 1, 3, 5, etc)
+                            if (context.dataset.type === 'line') return ''; 
+                            return value;
+                        }
+                    }
+                },
+                scales: { 
+                    x: { grid: { display: false } }, 
+                    y: { grid: { display: true, borderDash: [4, 4] } } 
+                },
+                elements: { line: { tension: 0.3 } } 
+            };
+
+            // 1. Total Chart 
+            // Indices: 0:Total Bar, 1:Total Line, 2:Tailor Bar, 3:Tailor Line, 4:Non-Tailor Bar, 5:Non-Tailor Line
+            chartInstances.totalChart = new Chart(document.getElementById("totalChart"), {
+                type: "bar",
+                data: { 
+                    labels, 
+                    datasets: [
+                        { label: "Total", data: total, backgroundColor: '#3b82f6', borderRadius: 4, order: 2   }, 
+                        { type: 'line', label: "Total Trend", data: total, borderColor: "#1e40af", borderWidth: 2, pointRadius: 0, hidden: true, order: 1 },
+                        
+                        { type: 'bar', label: "Tailor", data: tailor_on, backgroundColor: "#9ca3af", borderRadius: 4, hidden: true, order: 3 },
+                        { type: 'line', label: "Tailor Trend", data: tailor_on, borderColor: "#6b7280", borderWidth: 2, pointRadius: 2, hidden: true, order: 1 },
+                        
+                        { type: 'bar', label: "Non-Tailor", data: non_tailor_on, backgroundColor: "#a855f7", borderRadius: 4, hidden: true, order: 3 },
+                        { type: 'line', label: "Non-Tailor Trend", data: non_tailor_on, borderColor: "#7e22ce", borderWidth: 2, pointRadius: 2, hidden: true, order: 1 }
+                    ] 
+                },
+                options: commonOptions
+            });
+
+            // 2. Present Chart 
+            chartInstances.presentChart = new Chart(document.getElementById("presentChart"), {
+                type: "bar",
+                data: { 
+                    labels, 
+                    datasets: [
+                        { label: "Present", data: present, backgroundColor: '#10b981', borderRadius: 4, order: 2 ,}, 
+                        { type: 'line', label: "Present Trend", data: present, borderColor: "#047857", borderWidth: 2, pointRadius: 0, hidden: true, order: 1 },
+                        
+                        { type: 'bar', label: "Tailor", data: tail_pre, backgroundColor: "#9ca3af", borderRadius: 4, hidden: true, order: 3 },
+                        { type: 'line', label: "Tailor Trend", data: tail_pre, borderColor: "#6b7280", borderWidth: 2, pointRadius: 2, hidden: true, order: 1 },
+
+                        { type: 'bar', label: "Non-Tailor", data: non_tail_pre, backgroundColor: "#a855f7", borderRadius: 4, hidden: true, order: 3 },
+                        { type: 'line', label: "Non-Tailor Trend", data: non_tail_pre, borderColor: "#7e22ce", borderWidth: 2, pointRadius: 2, hidden: true, order: 1 }
+                    ] 
+                },
+                options: commonOptions
+            });
+
+            // 3. Absent Chart 
+            chartInstances.absentChart = new Chart(document.getElementById("absentChart"), {
+                type: "bar",
+                data: { 
+                    labels, 
+                    datasets: [
+                        { label: "Absent", data: absent, backgroundColor: '#f43f5e', borderRadius: 4, order: 2 }, 
+                        { type: 'line', label: "Absent Trend", data: absent, borderColor: "#be123c", borderWidth: 2, pointRadius: 0, hidden: true, order: 1 },
+                        
+                        { type: 'bar', label: "Tailor", data: tail_abs, backgroundColor: "#9ca3af", borderRadius: 4, hidden: true, order: 3 },
+                        { type: 'line', label: "Tailor Trend", data: tail_abs, borderColor: "#6b7280", borderWidth: 2, pointRadius: 2, hidden: true, order: 1 },
+
+                        { type: 'bar', label: "Non-Tailor", data: non_tail_abs, backgroundColor: "#a855f7", borderRadius: 4, hidden: true, order: 3 },
+                        { type: 'line', label: "Non-Tailor Trend", data: non_tail_abs, borderColor: "#7e22ce", borderWidth: 2, pointRadius: 2, hidden: true, order: 1 }
+                    ] 
+                },
+                options: commonOptions
+            });
+            
+            // 4. Combined Chart 
+            // Indices: 0:Total Bar, 1:Total Line, 2:Present Bar, 3:Present Line, 4:Absent Bar, 5:Absent Line, 6:Tailor Bar, 7:Tailor Line, 8:NT Bar, 9:NT Line
+            chartInstances.combinedChart = new Chart(document.getElementById("combinedChart"), {
+                type: "bar",
+                data: { 
+                    labels, 
+                    datasets: [
+                        { label: "Total", data: total, backgroundColor: '#3b82f6', borderRadius: 4 },
+                        { type: 'line', label: "Total Trend", data: total, borderColor: "#1e40af", borderWidth: 2, hidden: true },
+                        
+                        { label: "Present", data: present, backgroundColor: '#10b981', borderRadius: 4 },
+                        { type: 'line', label: "Present Trend", data: present, borderColor: "#047857", borderWidth: 2, hidden: true },
+                        
+                        { label: "Absent", data: absent, backgroundColor: '#f43f5e', borderRadius: 4 },
+                        { type: 'line', label: "Absent Trend", data: absent, borderColor: "#be123c", borderWidth: 2, hidden: true },
+                        
+                        { label: "Tailor", data: tail_pre, backgroundColor: '#fb923c', borderRadius: 4, hidden: true },
+                        { type: 'line', label: "Tailor Trend", data: tail_pre, borderColor: "#ea580c", borderWidth: 2, hidden: true },
+                        
+                        
+                        { label: "Non-Tailor", data: non_tail_pre, backgroundColor: '#a855f7', borderRadius: 4, hidden: true },
+                        { type: 'line', label: "Non-Tailor Trend", data: non_tail_pre, borderColor: "#7e22ce", borderWidth: 2, hidden: true }
+                    ]
+                },
+                options: commonOptions
+            });
+            
+            setTimeout(initializeButtonStates, 100);
+        }
+    });
+
+    // Excel Export Logic
+    function exportAttendanceExcel() {
+       const table = document.getElementById("attendanceTable");
+       const wb = XLSX.utils.book_new();
+       const ws = XLSX.utils.table_to_sheet(table);
+       XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+       XLSX.writeFile(wb, "Attendance_Report.xlsx");
+    }
+</script>
+{% endblock %}

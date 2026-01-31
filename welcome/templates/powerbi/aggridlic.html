@@ -1,0 +1,345 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+<title>AG Grid Enterprise - Order Panda</title>
+
+<!-- ✅ AG Grid CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css" />
+
+<!-- ✅ AG Grid Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.noStyle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script>
+
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; }
+  h2 { text-align: center; }
+  .ag-theme-alpine {
+    height: 85vh;
+    width: 100%;
+    overflow-x: auto;
+   
+  }
+  img.grid-img { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; }
+  .ag-cell-focus { background-color: #fbbf24 !important; color: black !important; font-weight: bold; }
+  .search-highlight { background-color: #facc15; color: black; font-weight: bold; border-radius: 2px; padding: 0 2px; }
+  button { padding: 8px 16px; border: none; border-radius: 4px; color: white; cursor: pointer; font-weight: bold; margin-right: 6px; }
+  .save-btn { background-color: #4caf50; }
+  .reset-btn { background-color: #f44336; }
+
+
+
+
+  .ag-floating-filter-input {
+    background-image: none !important;
+    padding-left: 4px !important; /* adjust padding if needed */
+  }
+  .ag-menu-list{
+        background-color: antiquewhite!important;
+  }
+  .ag-virtual-list-viewport{
+        background-color: antiquewhite!important;
+    }
+
+    .ag-floating-filter-input,
+.ag-input-wrapper input.ag-text-field-input {
+  display: flex;
+  align-items: center;
+  padding-left: 28px !important; /* space for the icon */
+  height: 30px !important;
+  line-height: 30px;
+}
+/* Adjust the wrapper to align icon & input vertically */
+.ag-wrapper.ag-input-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+.ag-header-cell-label .ag-header-cell-text {
+    white-space: normal !important;  /* allow wrapping */
+    line-height: 1.2 !important;
+    display: block !important;
+}
+/* Style the placeholder (optional, to make it look nicer) */
+.ag-input-field-input::placeholder {
+  color: #555;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+
+
+</style>
+
+<!-- 🔍 Global Search -->
+
+
+<div class="container" style="padding: 10px; max-width: 1200px; margin: auto;">
+
+ 
+
+  <!-- Top controls: search + buttons -->
+  <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-4">
+    
+    <!-- Search input -->
+    <div class="flex-1">
+      <input 
+        type="text" 
+        id="globalFilter" 
+        placeholder="Search all columns..." 
+        oninput="onGlobalFilterChanged()"
+        style="width: 100%; padding: 8px 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;" />
+    </div>
+
+    <!-- Save/Reset Buttons -->
+    <div class="flex gap-2 justify-start sm:justify-end">
+      <button 
+        class="save-btn" 
+        onclick="saveGridSettings()" 
+        style="padding: 8px 12px; border-radius: 4px; border: none; background-color: #4CAF50; color: white; cursor: pointer;">
+        💾 Save Settings
+      </button>
+      <button 
+        class="reset-btn" 
+        onclick="resetGridSettings()" 
+        style="padding: 8px 12px; border-radius: 4px; border: none; background-color: #f44336; color: white; cursor: pointer;">
+        ♻️ Reset Settings
+      </button>
+    </div>
+
+  </div>
+
+  <div class="flex justify-between">
+    <!-- Header -->
+    <h2 style="margin-bottom: 10px;">🧾 Order Panda Data</h2>
+
+    <!-- Row count -->
+    <div id="rowCount" style="text-align: right; font-weight: bold; font-size: 1.1em; margin-bottom: 10px;"></div>
+
+  </div>
+
+</div>
+
+<div id="myGrid" class="ag-theme-alpine"></div>
+
+<script>
+  let gridApi;
+  let totalRowCount = 0;
+
+  agGrid.LicenseManager.setLicenseKey(
+    "[TRIAL]_this_{AG_Charts_and_AG_Grid}_Enterprise_key_{AG-104897}_is_granted_for_evaluation_only___Use_in_production_is_not_permitted___Please_report_misuse_to_legal@ag-grid.com___For_help_with_purchasing_a_production_key_please_contact_info@ag-grid.com___You_are_granted_a_{Single_Application}_Developer_License_for_one_application_only___All_Front-End_JavaScript_developers_working_on_the_application_would_need_to_be_licensed___This_key_will_deactivate_on_{30 November 2025}____[v3]_[0102]_MTc2NDQ2MDgwMDAwMA==a97c0b249a2f0bd2a1ed2c10804b61b5"
+  );
+
+ 
+      function highlightingCellRenderer(params) {
+          if (params.node.group) {
+              return params.value;
+          }
+          const filterText = gridApi.getQuickFilter();
+          if (!filterText || params.value == null) {
+              return params.value;
+          }
+          const valueAsString = String(params.value);
+          // Escape special characters for regex
+          const escapedFilterText = filterText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+          const regex = new RegExp(`(${escapedFilterText})`, 'gi');
+          return valueAsString.replace(regex, `<span class="search-highlight">$1</span>`);
+      }
+
+     function updateRowCount() {
+          if (!gridApi) {
+              return;
+          }
+          const displayedCount = gridApi.getDisplayedRowCount();
+          const rowCountElement = document.getElementById('rowCount');
+          
+          if (displayedCount === totalRowCount) {
+              rowCountElement.textContent = `Total Rows: ${totalRowCount}`;
+          } else {
+              rowCountElement.textContent = `Showing ${displayedCount} of ${totalRowCount} rows`;
+          }
+      }
+
+  const columnDefs = [
+    { headerName: "Image", field: "mainimagepath",
+      cellRenderer: (p) => p.value ? `<img src="${p.value}" class="grid-img"/>` : "", width: 100, filter: false },
+    { headerName: "Buyer", cellRenderer: (p) => {
+        const d = p.data || {};
+        return `<div>${d.buyer || ''}<div style="color:gray;font-size:12px;">${d.pono || ''}</div>
+        <div style="color:gray;font-size:12px;">${d.jobno_oms || ''}</div><div style="color:gray;font-size:12px;">${d.styleid || ''}</div></div>`;
+      } },
+    { field: "jobno_oms", headerName: "Job No" },
+    { field: "finaldelvdate1", headerName: "Final Delivery Date", valueFormatter: (p) => {
+        const val = p.value; if (!val) return "";
+        const d = new Date(val); if (isNaN(d)) return val;
+        return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+      }, sort: "asc" },
+    { field: "pono", headerName: "PO No" },
+    { field: "company_name", headerName: "Company" },
+    { field: "year" }, { field: "reference" }, { field: "buyer_sh" },
+    { field: "punit_sh" }, { field: "insdatenew" }, { field: "merch" },
+    { field: "production_unit", headerName: "Unit" }, { field: "u46" },
+    { field: "u7" }, { field: "order_follow_up" }, { field: "quantity", headerName: "Qty", aggFunc: "sum" }
+  ];
+
+  const gridOptions = {
+    columnDefs,
+    // theme: "legacy",
+    rowHeight: 100,
+    headerHeight: 80,
+    animateRows: true,
+    animateRows: true,
+    sideBar: {
+        toolPanels: [
+            {
+                id: 'columns',
+                labelDefault: 'Columns',
+                labelKey: 'columns',
+                iconKey: 'columns',
+                toolPanel: 'agColumnsToolPanel',
+            },
+            {
+                id: 'filters',
+                labelDefault: 'Filters',
+                labelKey: 'filters',
+                iconKey: 'filter',
+                toolPanel: 'agFiltersToolPanel',
+            },
+        ],
+        defaultToolPanel: null // <-- this keeps sidebar closed initially
+    },
+    defaultColDef: {
+      
+      resizable: true, sortable: true, filter: 'agSetColumnFilter',
+      floatingFilter: true,// Set filter for all columns
+      wrapText: true, autoHeight: true, editable: true,
+      enableRowGroup: true, enablePivot: true, enableValue: true,
+      cellRenderer: highlightingCellRenderer,
+    },
+    onModelUpdated: updateRowCount,
+    onFirstDataRendered: updateRowCount,
+
+    // ✅ Capture grid API when ready
+    onGridReady: (params) => {
+      gridApi = params.api;        // ✅ Assign API here
+      fetchData();                 // Load data only when grid is ready
+    },
+
+    onCellValueChanged: async (e) => {
+      if (e.oldValue === e.newValue) return;
+      if (confirm(`Update from "${e.oldValue}" to "${e.newValue}"?`)) {
+        try {
+          const response = await fetch("https://app.herofashion.com/order_panda_update/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+            body: JSON.stringify({ id: e.data.jobno_oms, field: e.colDef.field, value: e.newValue }),
+          });
+          const result = await response.json();
+          if (!result.success) {
+            alert("❌ Update failed!");
+            e.node.setDataValue(e.colDef.field, e.oldValue);
+          }
+        } catch {
+          alert("⚠️ Server error.");
+          e.node.setDataValue(e.colDef.field, e.oldValue);
+        }
+      } else e.node.setDataValue(e.colDef.field, e.oldValue);
+    },
+  };
+
+  // ✅ Initialize Grid
+  const gridDiv = document.querySelector("#myGrid");
+  agGrid.createGrid(gridDiv, gridOptions);
+
+  // 🔍 Global Search
+  function onGlobalFilterChanged() {
+    if (!gridApi) return;
+    const val = document.getElementById("globalFilter").value;
+    gridApi.setQuickFilter(val);
+    gridApi.refreshCells({ force: true });
+  }
+
+  // 💾 Save Grid Settings (AG Grid v31+)
+function saveGridSettings() {
+  if (!gridApi) return alert("Grid not ready yet!");
+
+  const state = {
+    columnState: gridApi.getColumnState(),
+    sortModel: gridApi.getGridOption('sortModel'),
+    filterModel: gridApi.getGridOption('filterModel'),
+    groupState: gridApi.getGridOption('columnGroupState'),
+    pivotMode: gridApi.getGridOption('pivotMode'),
+  };
+
+  localStorage.setItem("orderPandaGridSettings", JSON.stringify(state));
+  alert("✅ Grid settings saved!");
+}
+
+// 🔁 Load Grid Settings (AG Grid v31+)
+function loadGridSettings() {
+  if (!gridApi) return;
+  const savedState = localStorage.getItem("orderPandaGridSettings");
+  if (savedState) {
+    const state = JSON.parse(savedState);
+    gridApi.applyColumnState({ state: state.columnState || [], applyOrder: true });
+    gridApi.setGridOption('sortModel', state.sortModel || []);
+    gridApi.setGridOption('filterModel', state.filterModel || {});
+    gridApi.setGridOption('columnGroupState', state.groupState || []);
+    gridApi.setGridOption('pivotMode', state.pivotMode || false);
+  }
+}
+
+
+  // ♻️ Reset Grid Settings
+  function resetGridSettings() {
+    localStorage.removeItem("orderPandaGridSettings");
+    alert("🔄 Grid settings reset!");
+    location.reload();
+  }
+
+  function onGlobalFilterChanged() {
+        gridApi.setGridOption('quickFilterText', document.getElementById('globalFilter').value);
+        gridApi.refreshCells({ force: true });
+      }
+
+  async function fetchData() {
+  try {
+    const response = await fetch("https://app.herofashion.com/order_panda/");
+    const data = await response.json();
+    totalRowCount = data.length;
+
+    // ✅ New API syntax
+    gridApi.setGridOption('rowData', data);
+
+    // ⏳ Load saved grid state
+    setTimeout(() => {
+      loadGridSettings();
+      updateRowCount();
+    }, 400);
+
+  } catch (err) {
+    console.error("API fetch error:", err);
+  }
+}
+
+  // CSRF Helper
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+      for (const cookie of document.cookie.split(";")) {
+        const trimmed = cookie.trim();
+        if (trimmed.startsWith(name + "=")) {
+          cookieValue = decodeURIComponent(trimmed.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Drag & Drop Table - Tailwind</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 p-10">
+
+  <div class="max-w-3xl mx-auto">
+    <h1 class="text-2xl font-bold mb-4">Drag & Drop Table</h1>
+
+    <table class="w-full border-collapse bg-white shadow-md">
+      <thead>
+        <tr class="bg-gray-200">
+          <th class="p-3 border">Name</th>
+          <th class="p-3 border">Age</th>
+        </tr>
+      </thead>
+
+      <tbody id="table-body">
+        <tr draggable="true" class="cursor-move hover:bg-gray-50">
+          <td class="p-3 border">John</td>
+          <td class="p-3 border">26</td>
+        </tr>
+
+        <tr draggable="true" class="cursor-move hover:bg-gray-50">
+          <td class="p-3 border">Alice</td>
+          <td class="p-3 border">30</td>
+        </tr>
+
+        <tr draggable="true" class="cursor-move hover:bg-gray-50">
+          <td class="p-3 border">Michael</td>
+          <td class="p-3 border">22</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const tbody = document.getElementById("table-body");
+    let draggingRow;
+
+    // When starting drag
+    tbody.addEventListener("dragstart", (e) => {
+      draggingRow = e.target.closest("tr");
+      draggingRow.classList.add("opacity-50");
+    });
+
+    // When ending drag
+    tbody.addEventListener("dragend", () => {
+      draggingRow.classList.remove("opacity-50");
+      draggingRow = null;
+    });
+
+    // When dragging over another row
+    tbody.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      const target = e.target.closest("tr");
+      if (!target || target === draggingRow) return;
+
+      const rect = target.getBoundingClientRect();
+      const offset = e.clientY - rect.top;
+
+      if (offset > rect.height / 2) {
+        target.after(draggingRow); // Move below
+      } else {
+        target.before(draggingRow); // Move above
+      }
+    });
+  </script>
+
+</body>
+</html>

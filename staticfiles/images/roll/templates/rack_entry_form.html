@@ -1,0 +1,244 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block title %}Rack Entry{% endblock %}
+
+{% block content %}
+<div class="min-h-screen w-full bg-gray-900 bg-cover bg-center flex items-center justify-center sm:p-0 md:p-4 lg:p-4" 
+     style="background-image: url('{% static 'images/blue.jpg' %}');">
+
+  <div class="relative w-full max-w-6xl bg-gray-800 rounded-xl shadow-2xl p-6 text-white">
+
+    <div class="flex justify-around">
+      
+      <h2 class="text-3xl font-bold text-center mb-6 border-b border-blue-500 pb-3">
+        📦 Rack Entry
+      </h2>
+
+      <a href="/roll/rack_details/">
+        <button class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+          Rack Details
+        </button>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <!-- LEFT -->
+      <div class="bg-gray-900 p-5 rounded-lg">
+
+        <!-- Process / Purchase checkboxes -->
+        <div class="flex gap-8 mb-4">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="process" name="ty" value="Process" checked>
+            Process
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="purchase" name="ty" value="Purchase">
+            Purchase
+          </label>
+        </div>
+
+        <!-- DC DROPDOWN -->
+        <div class="relative mb-4">
+          <label>DC No</label>
+          <button type="button" id="dcBtn"
+            class="w-full flex justify-between px-4 py-3 bg-gray-700 rounded-lg">
+            <span id="dcSelected">Select DC</span>
+            ▼
+          </button>
+
+          <div id="dcDropdown"
+            class="hidden absolute z-50 w-full bg-gray-800 border border-gray-600 rounded-lg mt-1">
+
+            <!-- Loader -->
+            <div id="dcLoader" class="px-3 py-2 text-gray-400 text-center flex justify-center items-center">
+              <svg class="animate-spin h-5 w-5 mr-2 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+              Loading...
+            </div>
+
+            <input id="dcSearch" class="w-full px-3 py-2 bg-gray-700 hidden"
+                   placeholder="Search DC">
+            <ul id="dcList" class="max-h-56 overflow-y-auto hidden"></ul>
+          </div>
+        </div>
+
+        <!-- DC INFO -->
+        <div id="dcInfo" class="hidden mb-4 text-sm space-y-1">
+          <p>Date: <span id="dt"></span></p>
+          <p>Type: <span id="ty"></span></p>
+          <p>Name: <span id="partyName"></span></p>
+          <p>Fabric: <span id="fab"></span></p>
+        </div>
+
+        <!-- FORM -->
+        <form method="POST">
+          {% csrf_token %}
+          <input type="hidden" name="dt" id="dt_input">
+          <input type="hidden" name="ty" id="ty_input">
+          <input type="hidden" name="dc" id="dc_input">
+          <input type="hidden" name="name" id="name_input">
+          <input type="hidden" name="fab" id="fab_input">
+          <input type="hidden" name="selected_rolls" id="selected_rolls">
+
+          <button type="submit"
+            class="w-full bg-green-600 hover:bg-green-700 py-3 rounded-lg font-bold mt-4">
+            ✅ Submit Selected Rolls
+          </button>
+        </form>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="bg-gray-900 p-5 rounded-lg">
+        <h3 class="text-xl font-bold text-center mb-2">🧵 Roll Details</h3>
+
+        <input id="rollSearch" onkeyup="filterRolls()"
+               class="w-full px-3 py-2 mb-2 bg-gray-700"
+               placeholder="Search Roll">
+
+        <table id="rollTable" class="hidden w-full text-sm text-center">
+          <thead class="bg-gray-700">
+            <tr>
+              <th>Roll</th><th>Wt</th><th>Dia</th><th>Lot</th><th>Job</th>
+            </tr>
+          </thead>
+          <tbody id="rollBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let rackData = {}, dcArray = [];
+let selectedRolls = [];
+
+// Get selected types
+function getSelectedTypes() {
+  const types = [];
+  if (document.getElementById("process").checked) types.push("Process");
+  if (document.getElementById("purchase").checked) types.push("Purchase");
+  return types;
+}
+
+// Render DC dropdown efficiently
+function renderDc(list){
+  const selectedTypes = getSelectedTypes();
+  let html = "";
+  list.forEach(dc => {
+    const dcType = rackData[dc].ty;
+    if(selectedTypes.includes(dcType)) {
+      html += `<li onclick="selectDc('${dc}')"
+                  class="px-3 py-2 hover:bg-gray-600 cursor-pointer">${dc}</li>`;
+    }
+  });
+  dcList.innerHTML = html;
+}
+
+// Debounce helper
+function debounce(func, wait) {
+  let timeout;
+  return function(...args) {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func.apply(this, args), wait);
+  }
+}
+
+// Fetch data on page load
+document.addEventListener("DOMContentLoaded", () => {
+  dcLoader.classList.remove("hidden");
+  dcSearch.classList.add("hidden");
+  dcList.classList.add("hidden");
+
+  fetch("/roll/rack_data/")
+    .then(res => res.json())
+    .then(data => {
+      rackData = data;
+      dcArray = Object.keys(data);
+
+      dcLoader.classList.add("hidden");
+      dcSearch.classList.remove("hidden");
+      dcList.classList.remove("hidden");
+
+      renderDc(dcArray);
+    });
+});
+
+// Dropdown toggle
+dcBtn.onclick = () => dcDropdown.classList.toggle("hidden");
+
+// DC search filter
+dcSearch.onkeyup = () =>
+  renderDc(dcArray.filter(d => d.toLowerCase().includes(dcSearch.value.toLowerCase())));
+
+// Select DC
+function selectDc(dc){
+  dcSelected.innerText = dc;
+  dcDropdown.classList.add("hidden");
+
+  const d = rackData[dc];
+
+  dcInfo.classList.remove("hidden");
+  dt.innerText = d.dt;
+  ty.innerText = d.ty;
+  partyName.innerText = d.name; 
+  fab.innerText = d.fab;
+
+  dt_input.value = d.dt;
+  ty_input.value = d.ty;
+  dc_input.value = dc;
+  name_input.value = d.name;
+  fab_input.value = d.fab;
+
+  rollBody.innerHTML = "";
+  rollTable.classList.remove("hidden");
+
+ d.details.forEach(r => {
+  rollBody.innerHTML += `
+    <tr onclick='toggleRoll(
+      this,
+      ${JSON.stringify(r.rlno)},
+      ${JSON.stringify(r.weight)},
+      ${JSON.stringify(r.jobno)},
+      ${JSON.stringify(r.dia)},
+      ${JSON.stringify(r.lotno)}
+    )'
+    class="border-b border-gray-600 cursor-pointer hover:bg-gray-600">
+      <td>${r.rlno}</td>
+      <td>${r.weight}</td>
+      <td>${r.dia}</td>
+      <td>${r.lotno}</td>
+      <td>${r.jobno}</td>
+    </tr>`;
+});
+}
+// Toggle roll selection
+function toggleRoll(row, roll, wt, job, dia, lot){
+  row.classList.toggle("bg-green-700");
+
+  const idx = selectedRolls.findIndex(r => r.roll_no === roll);
+  if(idx === -1){
+    selectedRolls.push({ roll_no: roll, weight: wt, job_no: job, dia: dia, lotno: lot });
+  } else {
+    selectedRolls.splice(idx,1);
+  }
+
+  selected_rolls.value = JSON.stringify(selectedRolls);
+}
+
+// Filter rolls
+function filterRolls(){
+  const v = rollSearch.value.toUpperCase();
+  document.querySelectorAll("#rollBody tr").forEach(r=>{
+    r.style.display = r.cells[0].innerText.toUpperCase().includes(v) ? "" : "none";
+  });
+}
+
+// Re-render DCs when checkboxes change, debounced
+document.getElementById("process").addEventListener("change", debounce(() => renderDc(dcArray), 50));
+document.getElementById("purchase").addEventListener("change", debounce(() => renderDc(dcArray), 50));
+
+</script>
+{% endblock %}

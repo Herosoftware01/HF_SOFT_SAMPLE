@@ -1,0 +1,324 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block content %}
+
+<script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+<!-- <body class="bg-gray-100 p-6"> -->
+<div class="min-h-screen flex items-center justify-center 
+            bg-[url('{% static 'images/blue.jpg' %}')] 
+            bg-cover bg-center w-full">
+
+<div class="container mx-auto" x-data="filterTable()" x-init="loadData()">
+
+    <h2 class="text-2xl font-bold mb-4 text-center text-white">Dyeing Details</h2>
+
+    <!-- Counts -->
+    <div class="mb-4 flex justify-between items-center">
+        <div>
+            <span class="font-semibold text-white">Total Rows:</span> <span x-text="totalRows"></span>
+        </div>
+        <div>
+            <span class="font-semibold text-white">Filtered Rows:</span> <span x-text="filteredRows"></span>
+        </div>
+        <div>
+            <span class="font-semibold text-white">Total Rolls:</span> <span x-text="totalRolls"></span>
+        </div>
+        <div>
+            <span class="font-semibold text-white">Total Weight:</span> <span x-text="totalWeight"></span>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
+
+        <div x-data="{open:false, search:''}" class="relative">
+    <button @click="open=!open"
+        class="w-full p-2 border rounded shadow bg-white text-left flex justify-between items-center">
+        <span x-text="colorFilter || 'Select Color'"></span>
+        <span>▼</span>
+    </button>
+    <div x-show="open" @click.outside="open=false"
+         class="absolute z-50 mt-1 w-full bg-white border rounded shadow max-h-60 overflow-y-auto">
+        <input type="text" x-model="search" placeholder="Search color..."
+               class="w-full p-2 border-b outline-none">
+        
+        <!-- Loader -->
+        <template x-if="colors.length === 0">
+            <div class="p-2 text-center text-gray-500">Loading colors...</div>
+        </template>
+
+        <template x-for="c in (colors || []).filter(i => i && i.toLowerCase().includes(search.toLowerCase()))" :key="c">
+    <div @click="colorFilter=c; open=false; loadData()" 
+         class="px-3 py-2 hover:bg-indigo-100 cursor-pointer" x-text="c">
+    </div>
+</template>
+    </div>
+</div>
+
+        <!-- Supplier Filter -->
+        <div x-data="{open:false, search:''}" class="relative">
+            <button @click="open=!open"
+                class="w-full p-2 border rounded shadow bg-white text-left flex justify-between items-center">
+                <span x-text="supplierFilter || 'Select Supplier'"></span>
+                <span>▼</span>
+            </button>
+            <div x-show="open" @click.outside="open=false"
+                 class="absolute z-50 mt-1 w-full bg-white border rounded shadow max-h-60 overflow-y-auto">
+                <input type="text" x-model="search" placeholder="Search supplier..."
+                       class="w-full p-2 border-b outline-none">
+                <template x-for="s in suppliers.filter(i=>i.toLowerCase().includes(search.toLowerCase()))" :key="s">
+                    <div @click="supplierFilter=s; open=false; loadData()" class="px-3 py-2 hover:bg-indigo-100 cursor-pointer" x-text="s"></div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Job Filter -->
+        <div x-data="{open:false, search:''}" class="relative">
+            <button @click="open=!open"
+                class="w-full p-2 border rounded shadow bg-white text-left flex justify-between items-center">
+                <span x-text="jobFilter || 'Select Job No'"></span>
+                <span>▼</span>
+            </button>
+            <div x-show="open" @click.outside="open=false"
+                 class="absolute z-50 mt-1 w-full bg-white border rounded shadow max-h-60 overflow-y-auto">
+                <input type="text" x-model="search" placeholder="Search job..."
+                       class="w-full p-2 border-b outline-none">
+                <template x-for="j in jobs.filter(i=>i.toLowerCase().includes(search.toLowerCase()))" :key="j">
+                    <div @click="jobFilter=j; open=false; loadData()" class="px-3 py-2 hover:bg-indigo-100 cursor-pointer" x-text="j"></div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Fabric Filter -->
+        <div x-data="{open:false, search:''}" class="relative">
+            <button @click="open=!open"
+                class="w-full p-2 border rounded shadow bg-white text-left flex justify-between items-center">
+                <span x-text="fabricFilter || 'Select Fabric'"></span>
+                <span>▼</span>
+            </button>
+            <div x-show="open" @click.outside="open=false"
+                 class="absolute z-50 mt-1 w-full bg-white border rounded shadow max-h-60 overflow-y-auto">
+                <input type="text" x-model="search" placeholder="Search fabric..."
+                       class="w-full p-2 border-b outline-none">
+                <template x-for="f in fabrics.filter(i=>i.toLowerCase().includes(search.toLowerCase()))" :key="f">
+                    <div @click="fabricFilter=f; open=false; loadData()" class="px-3 py-2 hover:bg-indigo-100 cursor-pointer" x-text="f"></div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Date Range -->
+        <div class="flex gap-2">
+            <input type="date" x-model="fromDate" class="p-2 border rounded shadow" @change="loadData()">
+            <input type="date" x-model="toDate" class="p-2 border rounded shadow" @change="loadData()">
+        </div>
+
+        <!-- Reset Filters -->
+        <button @click="resetFilters()" class="p-2 bg-red-500 text-white rounded shadow hover:bg-red-600 transition">
+            Reset Filters
+        </button>
+    </div>
+
+
+
+    
+    <div x-show="orderPopup"
+     class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3"
+     x-transition>
+
+    <div class="bg-white w-full max-w-4xl rounded-xl shadow-lg relative
+                max-h-[90vh] overflow-y-auto">
+
+        <!-- Close Button -->
+        <button @click="orderPopup=false"
+                class="absolute top-3 right-3 text-red-500 text-2xl font-bold">
+            ✕
+        </button>
+
+        <!-- Header -->
+        <div class="border-b p-4">
+            <h3 class="text-xl md:text-2xl font-bold text-indigo-600">
+                Order Details – <span x-text="orderData.orderno"></span>
+            </h3>
+        </div>
+
+        <!-- Content -->
+        <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+
+            <!-- LEFT : Details -->
+            <div class="md:col-span-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+
+                    <div><b>Job No:</b> <span x-text="orderData.orderno"></span></div>
+                    <div><b>Date:</b> <span x-text="orderData.date"></span></div>
+                    <div><b>Buyer :</b> <span x-text="orderData.buyer"></span></div>
+                    <div><b>Quantity:</b> <span x-text="orderData.quantity"></span></div>
+
+                    <div><b>merch :</b> <span x-text="orderData.merch"></span></div>
+                   
+
+                </div>
+            </div>
+
+            <!-- RIGHT : Image (Corner style) -->
+            <div class="flex justify-center md:justify-end items-start"
+                 x-show="orderData.mainimagepath">
+
+                <img :src="orderData.mainimagepath"
+                     class="w-40 md:w-48 rounded-lg border shadow-lg
+                            sticky top-4">
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+    <!-- Table -->
+    <div class="overflow-x-auto border rounded shadow h-[600px]">
+
+        <div x-show="loading" class="absolute inset-0 bg-white/70 flex items-center justify-center z-50">
+    <svg class="animate-spin h-10 w-10 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+    </svg>
+</div>
+        <table class="min-w-full bg-white table-fixed">
+            <thead class="bg-gradient-to-r from-indigo-500 to-purple-500 text-white sticky top-0">
+                <tr>
+                    <th class="py-3 px-2 w-1/12 text-left">DC No</th>
+                    <th class="py-3 px-2 w-1/12 text-left">PRS</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Color</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Date</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Supplier</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Order No</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Fabric</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Lot No</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Rolls</th>
+                    <th class="py-3 px-2 w-1/12 text-left">Weight</th>
+                    {% if request.user.is_staff %}
+                    <th class="py-3 px-2 w-1/12 text-left">MD Rate</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                <template x-for="row in data" :key="row.rowno">
+                    <tr class="border-b hover:bg-gray-100">
+                        <td class="py-2 px-2" x-text="row.no"></td>
+                        <td class="py-2 px-2" x-text="row.prs"></td>
+                        <td class="py-2 px-2 font-semibold" :style="getColorStyle(row)" x-text="row.clr"></td>
+                        <td class="py-2 px-2" x-text="formatDate(row.date)"></td>
+                        <td class="py-2 px-2" x-text="row.supplier"></td>
+                        <!-- <td class="py-2 px-2" x-text="row.orderno"></td> -->
+                         <td class="py-2 px-2 text-blue-600 cursor-pointer underline"
+                            @click="openOrderPopup(row.orderno)">
+                            <span x-text="row.orderno"></span>
+                        </td>
+                        <td class="py-2 px-2" x-text="row.fabric"></td>
+                        <td class="py-2 px-2" x-text="row.lotno"></td>
+                        <td class="py-2 px-2 " x-text="Number(row.rolls||0)"></td>
+                        <td class="py-2 px-2 text-right" x-text="Number(row.wgt||0).toFixed(2)"></td>
+                        {% if request.user.is_staff %}
+                        <td class="py-2 px-2 text-right" x-text="Number(row.mdapprovedrate||0).toFixed(2)"></td>
+                        {% endif %}
+                    </tr>
+                </template>
+            </tbody>
+            <tfoot class="bg-gray-200 font-semibold sticky bottom-0">
+                <tr>
+                    <td colspan="8" class="py-2 px-2">Totals</td>
+                    <td class="py-2 px-2 text-red-600" x-text="totalRolls"></td>
+                    <td class="py-2 px-2 text-red-600 text-right" x-text="totalWeight"></td>
+                    {% if request.user.is_staff %}
+                    <td></td>
+                    {% endif %}
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+</div>
+
+<script>
+function filterTable() {
+    return {
+        data: [],
+        colors: [], suppliers: [], jobs: [], fabrics: [],
+        colorFilter:'', supplierFilter:'', jobFilter:'', fabricFilter:'',
+        fromDate:'', toDate:'',
+        totalRows:0, filteredRows:0, totalRolls:0, totalWeight:0,
+        page:1, perPage:1000, numPages:1,
+
+        async loadData() {
+            this.loading = true;  // start loader
+            const params = new URLSearchParams({
+                color: this.colorFilter,
+                supplier: this.supplierFilter,
+                job: this.jobFilter,
+                fabric: this.fabricFilter,
+                fromDate: this.fromDate,
+                toDate: this.toDate,
+                page: this.page,
+                per_page: this.perPage
+            });
+
+            const res = await fetch(`{% url 'dyeing_data' %}?${params.toString()}`);
+            const json = await res.json();
+            this.data = json.data;
+            this.totalRows = json.total_rows;
+            this.filteredRows = json.filtered_rows;
+            this.totalRolls = json.total_rolls;
+            this.totalWeight = json.total_weight;
+            this.numPages = json.num_pages;
+
+            this.colors = json.colors;
+            this.suppliers = json.suppliers;
+            this.jobs = json.jobs;
+            this.fabrics = json.fabrics;
+
+            this.loading = false; // stop loader
+        },
+
+        resetFilters(){
+            this.colorFilter=''; this.supplierFilter=''; this.jobFilter=''; this.fabricFilter='';
+            this.fromDate=''; this.toDate='';
+            this.loadData();
+        },
+
+        getColorStyle(row){
+            const r=+row.red||255, g=+row.green||255, b=+row.blue||255;
+            const brightness=(r*299+g*587+b*114)/1000;
+            return `background-color:rgb(${r},${g},${b});color:${brightness>200?'black':'white'}`;
+        },
+        formatDate(dateStr) {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = String(d.getMonth() + 1).padStart(2, '0'); // months are 0-indexed
+            const year = d.getFullYear();
+            return `${day}-${month}-${year}`;
+        },
+        
+        orderPopup: false,
+        orderData: {},
+
+        async openOrderPopup(orderNo) {
+            this.orderPopup = true;
+            this.orderData = {};
+
+            const res = await fetch(`{% url 'dyeing_order_panda' %}?orderno=${orderNo}`);
+            const json = await res.json();
+
+            this.orderData = json;
+        },
+    }
+}
+</script>
+
+</div>
+{% endblock content %}

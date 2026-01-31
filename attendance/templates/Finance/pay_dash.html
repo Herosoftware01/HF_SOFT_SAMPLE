@@ -1,0 +1,324 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Payment & Ageing Dashboard{% endblock %}
+
+{% block content %}
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+<style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+</style>
+
+<div class="min-h-screen pb-12">
+
+    <div class="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-sm border-b border-slate-200 shadow-sm">
+        <div class="mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between py-4 gap-4">
+                
+                <div class="flex items-center gap-3 min-w-max">
+                    <div class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-white shadow-lg">
+                        <i class="fa-solid fa-chart-pie"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-900 tracking-tight leading-tight">Ageing Dashboard</h1>
+                        <p class="text-xs text-slate-500 font-medium">Paid vs Unpaid Analysis</p>
+                    </div>
+                </div>
+
+                <form id="filterForm" method="get" class="flex flex-col md:flex-row items-start md:items-center gap-3 w-full xl:w-auto">
+                    <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                        <button type="button" onclick="setDateFilter('month')" class="px-3 py-1.5 text-xs font-medium text-slate-600 rounded-md hover:bg-white hover:text-teal-600 hover:shadow-sm transition-all">This Month</button>
+                        <div class="w-px h-3 bg-slate-300"></div>
+                        <button type="button" onclick="setDateFilter('year')" class="px-3 py-1.5 text-xs font-medium text-slate-600 rounded-md hover:bg-white hover:text-teal-600 hover:shadow-sm transition-all">This Year</button>
+                    </div>
+
+                    <div class="flex items-center gap-2 w-full md:w-auto bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 shadow-sm">
+                        <div class="relative">
+                            <label class="text-[10px] text-slate-400 font-bold uppercase mr-2">From</label>
+                            <input type="date" id="fromDate" name="from_date" value="{{ from_date }}" onchange="this.form.submit()" class="bg-transparent border-none p-0 text-slate-700 text-xs font-bold focus:ring-0 cursor-pointer">
+                        </div>
+                        <div class="w-px h-4 bg-slate-300 mx-1"></div>
+                        <div class="relative">
+                            <label class="text-[10px] text-slate-400 font-bold uppercase mr-2">To</label>
+                            <input type="date" id="toDate" name="to_date" value="{{ to_date }}" onchange="this.form.submit()" class="bg-transparent border-none p-0 text-slate-700 text-xs font-bold focus:ring-0 cursor-pointer">
+                        </div>
+                    </div>
+
+                    {% if from_date or to_date %}
+                    <a href="." class="w-9 h-9 rounded-lg bg-rose-50 text-rose-500 border border-rose-100 flex items-center justify-center hover:bg-rose-100 transition-all shrink-0">
+                        <i class="fa-solid fa-rotate-left text-xs"></i>
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'attendance:dashboard' %}"  class="min-w-max px-4 py-1.5 bg-slate-50 text-slate-600 border border-slate-200 rounded-lg flex items-center gap-2 hover:bg-white hover:text-slate-800 hover:shadow-sm transition-all focus:outline-none">
+                        Bill Entry Dashboard <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </a>
+                     <a href="{% url 'attendance:home2' %}"  class="min-w-max px-4 py-1.5 bg-slate-50 text-slate-600 border border-slate-200 rounded-lg flex items-center gap-2 hover:bg-white hover:text-slate-800 hover:shadow-sm transition-all focus:outline-none">
+                           Back <i class="fa-solid fa-arrow-left text-xs"></i>
+                    </a>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            
+            {% for row in entry %}
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-300">
+                
+                <div class="px-5 py-4 border-b border-gray-400 flex justify-between items-center bg-slate-50/50">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 shadow-sm">
+                            <i class="fa-solid fa-user-tie"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-sm">{{ row.display_name }}</h3>
+                            <span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                                <i class="fa-regular fa-folder"></i> {{ row.module }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-[10px] text-slate-400 font-bold uppercase">Total Bills</span>
+                        <span class="font-mono font-bold text-slate-700">{{ row.total_bills }}</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+                    
+                    <div class="p-4 bg-white border-r border-gray-400">
+                        <div class="flex items-center justify-between mb-4 pl-1">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                                <h4 class="text-xs font-bold text-slate-700 uppercase">Unpaid</h4>
+                            </div>
+                             <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'unpaid', '')" class="bg-rose-50 text-rose-700 px-2 py-1 rounded text-xs font-bold hover:bg-rose-100 transition-colors border border-rose-100">
+                                Total: {{ row.unpaid_count }}
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'unpaid', 'lt30')" 
+                                class="flex flex-col items-center p-2 rounded-lg border border-emerald-100 bg-emerald-50 hover:border-emerald-200 hover:shadow-sm transition-all group">
+                                <span class="text-[10px] text-emerald-600 font-bold mb-1 group-hover:text-emerald-700">Normal</span>
+                                <span class="text-[9px] text-slate-400 font-bold mb-1">(< 30 Days)</span>
+                                <span class="font-mono font-bold text-slate-700 text-lg group-hover:text-slate-900">{{ row.unpaid_lt_30 }}</span>
+                            </button>
+
+                            <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'unpaid', '30to45')" 
+                                class="flex flex-col items-center p-2 rounded-lg border border-yellow-200 bg-yellow-50 hover:border-yellow-300 hover:shadow-sm transition-all group">
+                                <span class="text-[10px] text-yellow-600/90 font-bold mb-1 group-hover:text-yellow-700">Risk</span>
+                                <span class="text-[9px] text-yellow-600/60 font-bold mb-1">(30-45 Days)</span>
+                                <span class="font-mono font-bold text-yellow-700 text-lg group-hover:text-yellow-800">{{ row.unpaid_30_45 }}</span>
+                            </button>
+
+                            <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'unpaid', 'gt45')" 
+                                class="flex flex-col items-center p-2 rounded-lg border border-rose-200 bg-rose-50 hover:border-rose-300 hover:shadow-sm transition-all group">
+                                <span class="text-[10px] text-rose-600/90 font-bold mb-1 group-hover:text-rose-700">High Risk</span>
+                                <span class="text-[9px] text-rose-600/60 font-bold mb-1">(> 45 Days)</span>
+                                <span class="font-mono font-bold text-rose-700 text-lg group-hover:text-rose-800">{{ row.unpaid_gt_45 }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-slate-50/30">
+                        <div class="flex items-center justify-between mb-4 pl-1">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                <h4 class="text-xs font-bold text-slate-700 uppercase">Paid</h4>
+                            </div>
+                            <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'paid', '')" class="bg-emerald-50 text-emerald-700 px-2 py-1 rounded text-xs font-bold hover:bg-emerald-100 transition-colors border border-emerald-100">
+                                Total: {{ row.paid_count }}
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'paid', 'lt30')" 
+                                class="flex flex-col items-center p-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:border-emerald-300 hover:shadow-sm transition-all group">
+                                <span class="text-[10px] text-emerald-600/90 font-bold mb-1 group-hover:text-emerald-700">Normal</span>
+                                <span class="text-[9px] text-emerald-600/60 font-bold mb-1">(< 30 Days)</span>
+                                <span class="font-mono font-bold text-emerald-700 text-lg group-hover:text-emerald-800">{{ row.paid_lt_30 }}</span>
+                            </button>
+
+                            <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'paid', '30to45')" 
+                                class="flex flex-col items-center p-2 rounded-lg border border-yellow-200 bg-yellow-50 hover:border-yellow-300 hover:shadow-sm transition-all group">
+                                <span class="text-[10px] text-yellow-600/90 font-bold mb-1 group-hover:text-yellow-700">Risk</span>
+                                <span class="text-[9px] text-yellow-600/60 font-bold mb-1">(30-45 Days)</span>
+                                <span class="font-mono font-bold text-yellow-700 text-lg group-hover:text-yellow-800">{{ row.paid_30_45 }}</span>
+                            </button>
+
+                            <button onclick="openPayModal('{{ row.display_name }}', '{{ row.module }}', 'paid', 'gt45')" 
+                                class="flex flex-col items-center p-2 rounded-lg border border-rose-200 bg-rose-50 hover:border-rose-300 hover:shadow-sm transition-all group">
+                                <span class="text-[10px] text-rose-600/90 font-bold mb-1 group-hover:text-rose-700">High Risk</span>
+                                <span class="text-[9px] text-rose-600/60 font-bold mb-1">(> 45 Days)</span>
+                                <span class="font-mono font-bold text-rose-700 text-lg group-hover:text-rose-800">{{ row.paid_gt_45 }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-span-full py-16 flex flex-col items-center justify-center text-center bg-white rounded-2xl border border-dashed border-slate-300">
+                <i class="fa-solid fa-filter-circle-xmark text-3xl text-slate-300 mb-3"></i>
+                <h3 class="text-base font-bold text-slate-700">No Data Found</h3>
+                <p class="text-xs text-slate-400 mt-1">Try selecting a different date range.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div id="payModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity opacity-0 duration-300" id="modalBackdrop"></div>
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+            <div class="flex min-h-full items-center justify-center p-4">
+                <div class="relative transform overflow-hidden rounded-2xl bg-white shadow-2xl transition-all w-full max-w-6xl opacity-0 scale-95 duration-300" id="modalPanel">
+                    
+                    <div class="px-6 py-4 border-b border-slate-100 bg-white flex flex-col md:flex-row justify-between items-center gap-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800" id="modalTitle">Bill Details</h3>
+                            <span id="modalBadge"></span>
+                        </div>
+                        <div class="flex items-center gap-3 w-full md:w-auto">
+                            <input type="text" id="modalSearch" onkeyup="filterModalBills()" placeholder="Search..." class="w-full md:w-64 pl-4 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-slate-400">
+                            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-50 text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="max-h-[70vh] overflow-y-auto bg-slate-50/50 custom-scrollbar">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-50 sticky top-0 z-10 shadow-sm border-b border-slate-200">
+                                <tr class="text-center">
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Bill No</th>
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Bill Date</th>
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Payment Date</th>
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Bill Passed or Unpassed</th>
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Ageing</th>
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider text-center">Status</th>
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Supplier</th>
+                                    <th class="px-6 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modalContent" class="divide-y divide-slate-100 bg-white text-sm text-slate-600 font-medium"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // 1. DATE FILTER
+    function setDateFilter(type) {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        const fromInput = document.getElementById('fromDate');
+        const toInput = document.getElementById('toDate');
+
+        if (type === 'month') {
+            fromInput.value = `${yyyy}-${mm}-01`;
+            toInput.value = `${yyyy}-${mm}-${dd}`;
+        } else if (type === 'year') {
+            fromInput.value = `${yyyy}-01-01`;
+            toInput.value = `${yyyy}-${mm}-${dd}`;
+        }
+        document.getElementById('filterForm').submit();
+    }
+
+    // 2. MODAL LOGIC
+    const modal = document.getElementById('payModal');
+    const backdrop = document.getElementById('modalBackdrop');
+    const panel = document.getElementById('modalPanel');
+    const content = document.getElementById('modalContent');
+    const title = document.getElementById('modalTitle');
+    const badge = document.getElementById('modalBadge');
+    const searchInput = document.getElementById('modalSearch');
+
+    let currentParams = {};
+
+    function openPayModal(employee, module, status, aging) {
+        searchInput.value = '';
+        currentParams = {
+            employee: employee,
+            module: module,
+            status: status,
+            aging: aging, // 'lt30', '30to45', 'gt45', or ''
+            from_date: document.getElementById('fromDate').value,
+            to_date: document.getElementById('toDate').value
+        };
+
+        modal.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            backdrop.classList.remove('opacity-0');
+            panel.classList.remove('opacity-0', 'scale-95');
+        });
+
+        title.innerText = employee;
+        
+        // Badge Labels
+        let statusText = status === 'paid' ? 'Paid' : (status === 'unpaid' ? 'Unpaid' : 'All');
+        let agingText = '';
+        let agingClass = '';
+
+        if(aging === 'lt30') { agingText = 'Normal'; agingClass = 'bg-emerald-100 text-emerald-800'; }
+        else if(aging === '30to45') { agingText = 'Risk'; agingClass = 'bg-yellow-100 text-yellow-800'; }
+        else if(aging === 'gt45') { agingText = 'High Risk'; agingClass = 'bg-rose-100 text-rose-800'; }
+        else { agingClass = status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'; }
+
+        badge.className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${agingClass}`;
+        badge.innerText = `${module} • ${statusText}${agingText ? ' • ' + agingText : ''}`;
+
+        fetchBills();
+    }
+
+    function fetchBills() {
+        content.innerHTML = `<tr><td colspan="7" class="py-20 text-center"><i class="fa-solid fa-circle-notch fa-spin text-slate-400 text-2xl"></i></td></tr>`;
+
+        // Update URL to match your urls.py
+        const baseUrl = "{% url 'attendance:pay_details' %}"; 
+        
+        const params = new URLSearchParams({
+            employee: currentParams.employee,
+            module: currentParams.module,
+            status: currentParams.status,
+            aging: currentParams.aging,
+            from_date: currentParams.from_date,
+            to_date: currentParams.to_date,
+            search: searchInput.value
+        });
+
+        fetch(`${baseUrl}?${params.toString()}`)
+            .then(res => res.text())
+            .then(html => content.innerHTML = html)
+            .catch(err => {
+                content.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-rose-500">Error loading data.</td></tr>`;
+            });
+    }
+
+    let searchTimeout;
+    function filterModalBills() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(fetchBills, 300);
+    }
+
+    function closeModal() {
+        backdrop.classList.add('opacity-0');
+        panel.classList.add('opacity-0', 'scale-95');
+        setTimeout(() => modal.classList.add('hidden'), 300);
+    }
+    
+    backdrop.addEventListener('click', closeModal);
+    document.addEventListener('keydown', e => { if(e.key === "Escape") closeModal(); });
+</script>
+
+{% endblock %}

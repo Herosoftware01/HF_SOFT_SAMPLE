@@ -1,0 +1,200 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block content %}
+
+<style>
+.scroll-table {
+    max-height: 450px;
+    overflow-y: auto;
+    border: 1px solid #ccc;
+    background: white;
+}
+
+tr {
+    transition: background 0.2s;
+}
+
+tr.bg-yellow-200 {
+    background-color: #fef3c7 !important;
+}
+
+thead th {
+    position: sticky;
+    top: 0;
+    background-color: #f7fafc;
+    /* z-index: 10; */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    padding: 1rem;
+}
+
+tbody tr:nth-child(odd) {
+    background-color: #f9fafb;
+}
+
+tbody tr:hover {
+    background-color: #f1f5f9;
+}
+</style>
+
+<div class="bg-gray-100 p-10">
+
+    <!-- CUTTING SAMPLE TABLE -->
+    <div class="max-w-5xl mx-auto mb-10">
+        <div class="flex justify-between items-center p-4 bg-gray-100 rounded-lg">
+            <div>
+                <h1 class="text-2xl font-bold text-blue-600">CUTTING SAMPLE</h1>
+            </div>
+
+            <h1>{{ id }}</h1>
+
+            <div>
+                <a href="{% url 'task' id %}">
+                    <button class="bg-[#F89D9D] px-4 py-1 text-white rounded shadow w-[107px] h-[33px] shadow-[0px_4px_4px_rgba(0,_0,_0,_0.25)]">
+                        Back
+                    </button>
+                </a>
+            </div>
+        </div>
+
+        <div class="scroll-table">
+            <table class="w-full border-collapse shadow-md">
+                <thead class="bg-gray-200">
+                    <tr>
+                        <th class="p-3 border">planno</th>
+                        <th class="p-3 border">tableno</th>
+                        <th class="p-3 border">jobno</th>
+                        <th class="p-3 border">name</th>
+                        <th class="p-3 border">lotno</th>
+                        <th class="p-3 border">ply</th>
+                        <th class="p-3 border">wgt</th>
+                        <th class="p-3 border">lay_lenmtr</th>
+                        <th class="p-3 border">clrcomb</th>
+                        <th class="p-3 border">sample_descr</th>
+                    </tr>
+                </thead>
+
+                <tbody id="table-body-1">
+                    {% for data in datas %}
+                    <tr data-id="{{ data.rownum }}" class="cursor-pointer">
+                        <td class="p-3 border">{{ data.planno }}</td>
+                        <td class="p-3 border">{{ data.tableno }}</td>
+                        <td class="p-3 border">{{ data.jobno }}</td>
+                        <td class="p-3 border">{{ data.name }}</td>
+                        <td class="p-3 border">{{ data.lotno }}</td>
+                        <td class="p-3 border">{{ data.ply }}</td>
+                        <td class="p-3 border">{{ data.wgt }}</td>
+                        <td class="p-3 border">{{ data.lay_lenmtr }}</td>
+                        <td class="p-3 border">{{ data.clrcomb }}</td>
+                        <td class="p-3 border">{{ data.sample_descr }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ORDER TABLE -->
+    <div class="max-w-5xl mx-auto">
+        <h1 class="text-2xl font-bold mb-4 text-green-600">ORDER</h1>
+
+        <div class="scroll-table">
+            <table class="w-full border-collapse shadow-md">
+                <thead class="bg-gray-200">
+                    <tr>
+                        <th class="p-3 border">planno</th>
+                        <th class="p-3 border">tableno</th>
+                        <th class="p-3 border">jobno</th>
+                        <th class="p-3 border">name</th>
+                        <th class="p-3 border">lotno</th>
+                        <th class="p-3 border">ply</th>
+                        <th class="p-3 border">wgt</th>
+                        <th class="p-3 border">lay_lenmtr</th>
+                        <th class="p-3 border">clrcomb</th>
+                        <th class="p-3 border">sample_descr</th>
+                    </tr>
+                </thead>
+
+                <tbody id="table-body-2">
+                    {% for data in orders %}
+                    <tr data-id="{{ data.rownum }}" class="cursor-pointer">
+                        <td class="p-3 border">{{ data.planno }}</td>
+                        <td class="p-3 border">{{ data.tableno }}</td>
+                        <td class="p-3 border">{{ data.jobno }}</td>
+                        <td class="p-3 border">{{ data.name }}</td>
+                        <td class="p-3 border">{{ data.lotno }}</td>
+                        <td class="p-3 border">{{ data.ply }}</td>
+                        <td class="p-3 border">{{ data.wgt }}</td>
+                        <td class="p-3 border">{{ data.lay_lenmtr }}</td>
+                        <td class="p-3 border">{{ data.clrcomb }}</td>
+                        <td class="p-3 border">{{ data.sample_descr }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- ========================== -->
+<!-- TAP-TO-MOVE SCRIPT         -->
+<!-- ========================== -->
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+
+    function enableTapMove(tbodyId, saveUrl, sampleType) {
+        const tbody = document.getElementById(tbodyId);
+        if (!tbody) return;  // Safety check
+        let selectedRow = null;
+
+        tbody.addEventListener("click", e => {
+            const row = e.target.closest("tr");
+            if (!row) return;
+
+            if (!selectedRow) {
+                selectedRow = row;
+                row.classList.add("bg-yellow-200");
+            } else if (selectedRow === row) {
+                selectedRow.classList.remove("bg-yellow-200");
+                selectedRow = null;
+            } else {
+                const selectedIndex = Array.from(tbody.children).indexOf(selectedRow);
+                const targetIndex = Array.from(tbody.children).indexOf(row);
+
+                if (selectedIndex < targetIndex) row.after(selectedRow);
+                else row.before(selectedRow);
+
+                selectedRow.classList.remove("bg-yellow-200");
+                selectedRow = null;
+
+                saveOrder();
+            }
+        });
+
+        function saveOrder() {
+            const order = [];
+            tbody.querySelectorAll("tr").forEach((row, i) => {
+                order.push({id: row.dataset.id, position: i + 1});
+            });
+
+            fetch(saveUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+                body: JSON.stringify({order: order, sample_type: sampleType})
+            });
+        }
+    }
+
+    // Enable tap-to-move for both tables
+    enableTapMove("table-body-1", "{% url 'save_order_list' id %}", "CUTTING SAMPLE");
+    enableTapMove("table-body-2", "{% url 'save_order_list' id %}", "ORDER");
+
+});
+</script>
+
+{% endblock %}

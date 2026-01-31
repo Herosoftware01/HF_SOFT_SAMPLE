@@ -1,0 +1,236 @@
+
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+<!-- AG Grid Styles -->
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css"/>
+<style>
+/* Center image/color cells */
+.ag-theme-alpine .ag-cell[col-id="main_image"],
+.ag-theme-alpine .ag-cell[col-id="image_color"] {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 0 !important;
+}
+
+.ag-cell-focus {
+    outline: none !important;
+    outline: 2px solid #fbbf24 !important;
+    outline-offset: -2px;
+}
+
+.search-highlight {
+    background-color: rgba(255, 255, 0, 0.5);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+#myGrid {
+    height: 700px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.ag-theme-alpine .ag-root-wrapper-body {
+    overflow-x: auto !important;
+}
+.ag-theme-alpine .ag-root-wrapper-body::-webkit-scrollbar {
+    height: 8px;
+}
+.ag-theme-alpine .ag-root-wrapper-body::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+</style>
+
+<!-- UI Layout -->
+<div class="bg-gray-100 p-6 w-full">
+    <h1 class="text-2xl font-semibold mb-4 text-end">T Buyer Table</h1>
+    <input type="text" id="globalFilter" placeholder="Search all columns..." class="mb-4 p-2 border border-gray-300 rounded w-full max-w-md"/>
+    <div id="rowCount" class="py-2 text-gray-700 font-semibold text-end"></div>
+    <div class="overflow-auto w-full max-w-full">
+        <div id="myGrid" class="ag-theme-alpine shadow-lg rounded-lg" style="min-width: 1800px;"></div>
+    </div>
+</div>
+
+<!-- AG Grid JS -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const BASE_URL = 'http://127.0.0.1:8000';
+    const existingDataMap = new Map();
+    const gridDiv = document.getElementById('myGrid');
+
+    // Utility: Highlight matched part of string
+    function highlightMatch(value, filterText) {
+        if (!filterText) return value;
+        try {
+            const regex = new RegExp(`(${filterText})`, 'gi');
+            return String(value).replace(regex, '<span class="search-highlight">$1</span>');
+        } catch {
+            return value;
+        }
+    }
+
+    // Utility for color contrast (for HEX color cells)
+    function getContrastColor(hex) {
+        if (!hex) return '#000000';
+        hex = hex.charAt(0) === '#' ? hex.slice(1) : hex;
+        if (hex.length === 3) hex = hex.split('').map(x => x + x).join('');
+        if (hex.length !== 6) return '#000000';
+        const r = parseInt(hex.slice(0,2),16), g = parseInt(hex.slice(2,4),16), b = parseInt(hex.slice(4,6),16);
+        const luminance = (0.299*r + 0.587*g + 0.114*b) / 255;
+        return luminance > 0.5 ? '#000000' : '#FFFFFF';
+    }
+
+    // Utility: Make image path absolute - **MODIFIED TO HANDLE UNC PATHS (FOR TESTING)**
+    function getFullImageUrl(path) {
+        if (!path) return null;
+        
+        // --- UNC Path Handling (Your Example: \\Adminserver\...) ---
+        if (path.startsWith('\\\\')) {
+            // Replaces \\ with http://ServerName and replaces all \ with /
+            // e.g., \\Adminserver\All images\export\6809.jpg becomes http://Adminserver/All images/export/6809.jpg
+            const cleanedPath = path.substring(2).replace(/\\/g, '/');
+            return `http://${cleanedPath}`; 
+        }
+        // --- End UNC Path Handling ---
+
+        if (path.startsWith('http')) return path;
+        return `${BASE_URL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+    }
+
+    // Generic text cell renderer with highlight
+    function createRenderer(field) {
+        return (params) => {
+            const globalText = document.getElementById('globalFilter').value.toLowerCase();
+            const filterModel = params.api.getFilterModel()[field];
+            let matchText = '';
+            if (filterModel && filterModel.filter) matchText = filterModel.filter.filter.toLowerCase();
+            else if (globalText) matchText = globalText;
+            return matchText ? highlightMatch(params.value, matchText) : params.value;
+        };
+    }
+
+    // Renders an image if mainimagepath is present
+    function imageCellRenderer(params) {
+        const imageUrl = getFullImageUrl(params.value);
+        if (!imageUrl) return '';
+        // Image rendering optimized for the specified row height (150px)
+        return `<img src="${imageUrl}" alt="image" style="width:140px;height:140px;object-fit:contain;"/>`;
+    }
+
+    // Renders either an image or a color swatch (for image_color)
+    function imageOrHexRenderer(params) {
+        const imageUrl = getFullImageUrl(params.data.img_fpath);
+        const hex = params.data.hex;
+        const globalText = document.getElementById('globalFilter').value.toLowerCase();
+
+        // If image present, show
+        if (imageUrl) {
+            return `<img src="${imageUrl}" alt="image" style="width:140px;height:140px;object-fit:contain;"/>`;
+        }
+        // Else if HEX present, show swatch
+        else if (hex && /^#[0-9A-F]{6}$/i.test(hex)) {
+            const textColor = getContrastColor(hex);
+            const highlightedHex = highlightMatch(hex, globalText);
+            return `<div style="width:100%;height:100%;background-color:${hex};
+                        color:${textColor};display:flex;align-items:center;justify-content:center;
+                        font-weight:bold;"><span>${highlightedHex}</span></div>`;
+        }
+        return '';
+    }
+
+    // --- Column definitions ---
+    const columnDefs = [
+        { headerName: 'orderno', field: 'orderno', cellRenderer: createRenderer('orderno'), filter: 'agTextColumnFilter', floatingFilter: true, width: 180 },
+        { headerName: 'slno', field: 'slno', cellRenderer: createRenderer('slno'), filter: 'agTextColumnFilter', floatingFilter: true, width: 180 },
+        { headerName: 'Image', field: 'mainimagepath', colId:'main_image', filter: 'agTextColumnFilter', floatingFilter: true, width: 160,
+            cellRenderer: imageCellRenderer, sortable: false, filterParams: { suppressFilterButton: true } },
+        { headerName: 'Image / Color', field: 'image_color', colId:'image_color', filter: 'agTextColumnFilter', floatingFilter: true, width: 160,
+            cellRenderer: imageOrHexRenderer, sortable: false, filterParams: { suppressFilterButton: true },
+            filterValueGetter: params => `${params.data.img_fpath || ''} ${params.data.hex || ''}` },
+        { headerName: 'img_fpath', field: 'img_fpath', cellRenderer: createRenderer('img_fpath'), filter: 'agTextColumnFilter', floatingFilter: true, width: 250 },
+        { headerName: 'supplier', field: 'supplier', cellRenderer: createRenderer('supplier'), filter: 'agTextColumnFilter', floatingFilter: true, width: 250 },
+        { headerName: 'color', field: 'clr', cellRenderer: createRenderer('clr'), filter: 'agTextColumnFilter', floatingFilter: true, width: 250 },
+        { headerName: 'fabty', field: 'fabty', cellRenderer: createRenderer('fabty'), filter: 'agTextColumnFilter', floatingFilter: true,
+          cellStyle: { 'white-space':'normal','word-wrap':'break-word','line-height':'1.2'}, width: 250 },
+        { headerName: 'fabric', field: 'fabric', cellRenderer: createRenderer('fabric'), filter: 'agTextColumnFilter', floatingFilter: true, width: 150 },
+        { headerName: 'prs', field: 'prs', cellRenderer: createRenderer('prs'), filter: 'agTextColumnFilter', floatingFilter: true, width: 120 },
+        { headerName: 'dia', field: 'dia', cellRenderer: createRenderer('dia'), filter: 'agTextColumnFilter', floatingFilter: true, width: 170 },
+        { headerName: 'kg', field: 'kg', cellRenderer: createRenderer('kg'), filter: 'agTextColumnFilter', floatingFilter: true, width: 280 },
+        { headerName: 'rate_weight', field: 'rate_weight', cellRenderer: createRenderer('rate_weight'), filter: 'agTextColumnFilter', floatingFilter: true, width: 280 },
+    ];
+
+    // --- Grid options ---
+    const gridOptions = {
+        columnDefs,
+        rowHeight: 150, // Row height increased to show larger images -${params.data.hex}-${params.data.fabric}-${params.data.fabty}-${params.data.clr}-${params.data.dia}-${params.data.prs}
+        defaultColDef: {
+            sortable: true, filter: true, floatingFilter: true, resizable: true,
+        },
+        rowSelection: 'multiple',
+        animateRows: true,
+        getRowId: params => `${params.data.slno}`,
+        rowData: [],
+        onModelUpdated: updateRowCount,
+        onFirstDataRendered: params => params.api.sizeColumnsToFit(),
+    };
+
+    // Initialize grid
+    new agGrid.Grid(gridDiv, gridOptions);
+
+    // Row count display
+    function updateRowCount() {
+        if (gridOptions.api) {
+            const displayedCount = gridOptions.api.getDisplayedRowCount();
+            document.getElementById('rowCount').textContent = `Total Rows: ${displayedCount}`;
+        }
+    }
+
+    // --- Data fetch logic ---
+    async function fetchData() {
+        try {
+            const response = await fetch('https://app.herofashion.com/Fabyarn/');
+            const newData = await response.json();
+
+            const inserts = [];
+            const updates = [];
+            for (const row of newData) {
+                //const rowId = `${row.orderno}-${row.hex}-${row.fabric}`;
+                const rowId = `${row.slno}`;
+                const oldRow = existingDataMap.get(rowId);
+                if (!oldRow) {
+                    inserts.push(row);
+                } else if (JSON.stringify(oldRow) !== JSON.stringify(row)) {
+                    updates.push(row);
+                }
+                existingDataMap.set(rowId, row);
+            }
+            if (inserts.length || updates.length) {
+                const result = gridOptions.api.applyTransaction({ add: inserts, update: updates });
+                if (result.update && result.update.length > 0) {
+                    gridOptions.api.redrawRows({ rowNodes: result.update });
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching data:', error);
+        }
+    }
+
+    // --- Filter logic ---
+    document.getElementById('globalFilter').addEventListener('input', e => {
+        gridOptions.api.setQuickFilter(e.target.value);
+    });
+
+    // Initial fetch and polling 
+    fetchData();
+    // FIX FOR BLINKING: Interval increased to 30 seconds (30000ms)
+    setInterval(fetchData, 30000); 
+
+});
+</script>
+{% endblock %}

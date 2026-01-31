@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Advance Request</title>
+</head>
+<body style="font-family: Arial, sans-serif; background-color:#f3f4f6; margin:0; padding:20px;">
+
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; margin:0 auto; background:#ffffff; border-radius:10px;">
+    <tr>
+      <!-- Photo cell -->
+      <!-- <td width="150" valign="top" align="center" style="background-color:#e5e7eb; padding:20px; border-top-left-radius:10px; border-bottom-left-radius:10px;">
+        {% if entry.photo %}
+          <img src="{{ entry.photo }}" alt="Employee Photo" width="100" height="100" style="border-radius:50%; display:block; border:2px solid #ffffff; object-fit:cover;" />
+        {% else %}
+          <div style="width:100px; height:100px; background:#ccc; border-radius:50%;"></div>
+        {% endif %}
+      </td> -->
+
+
+      <td width="150" valign="top" align="center" style="background-color:#e5e7eb; padding:20px; border-top-left-radius:10px; border-bottom-left-radius:10px;">
+        {% if entry.photo %}
+          <img src="cid:{{ entry.photo }}" alt="Employee Photo" width="100" height="100" style="border-radius:50%; display:block; border:2px solid #ffffff; object-fit:cover;" />
+        {% else %}
+          <div style="width:100px; height:100px; background:#ccc; border-radius:50%;"></div>
+        {% endif %}
+      </td>
+
+      <!-- Content cell -->
+      <td valign="top" style="padding:20px;">
+        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td style="font-weight:bold; color:#374151; width:45%;">Entry No:</td>
+            <td style="color:#111827; width:55%;">{{ entry.entryno }}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:bold; color:#374151; padding-top:10px;">Date:</td>
+            <td style="color:#111827; padding-top:10px;">{{ entry.dt }}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:bold; color:#374151; padding-top:10px;">Employee ID:</td>
+            <td style="color:#111827; padding-top:10px;">{{ entry.empid }}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:bold; color:#374151; padding-top:10px;">Name:</td>
+            <td style="color:#111827; padding-top:10px;">{{ entry.name }}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:bold; color:#374151; padding-top:10px;">Unit:</td>
+            <td style="color:#111827; padding-top:10px;">{{ entry.dept }}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:bold; color:#374151; padding-top:10px;">Elig Amount:</td>
+            <td style="color:#111827; padding-top:10px;">{{ entry.elig }}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:bold; color:#374151; padding-top:10px;">Req Amount:</td>
+            <td style="color:#111827; padding-top:10px;">{{ entry.amt }}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:bold; color:#374151; padding-top:10px;">Reason:</td>
+            <td style="color:#111827; padding-top:10px;">{{ entry.remarks }}</td>
+          </tr>
+        </table>
+
+        {% if not entry.status or entry.status == "" %}
+          <table cellpadding="0" cellspacing="0" border="0" style="margin-top:20px; width:100%;">
+            <tr>
+              <td align="center" style="padding-right:10px;">
+                <a href="{{ confirm_url }}" style="background-color:#10b981; color:#ffffff; padding:10px 20px; text-decoration:none; border-radius:6px; font-weight:bold; display:inline-block;">Confirm</a>
+              </td>
+              <td align="center" style="padding-left:10px;">
+                <a href="{{ reject_url }}" style="background-color:#ef4444; color:#ffffff; padding:10px 20px; text-decoration:none; border-radius:6px; font-weight:bold; display:inline-block;">Reject</a>
+              </td>
+            </tr>
+          </table>
+        {% else %}
+          <p style="margin-top:20px; font-weight:bold; color: {% if entry.status == 'Y' %}#10b981{% else %}#ef4444{% endif %};">
+            {% if entry.status == "Y" %}Confirmed{% elif entry.status == "N" %}Rejected{% else %}{{ entry.status }}{% endif %}
+          </p>
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>

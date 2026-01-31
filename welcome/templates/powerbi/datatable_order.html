@@ -1,0 +1,214 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+  
+  <!-- DataTables CSS -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css">
+  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+
+  <!-- jQuery + Plugins -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+  <!-- Highlight plugin for search matches -->
+  <script src="https://cdn.datatables.net/plug-ins/1.13.4/features/searchHighlight/dataTables.searchHighlight.min.js"></script>
+  <script src="https://bartaz.github.io/sandbox.js/jquery.highlight.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    h2 {
+      margin-bottom: 10px;
+    }
+
+    #globalSearch {
+      margin-bottom: 10px;
+      padding: 5px;
+      width: 300px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+
+    table img {
+      border-radius: 5px;
+    }
+
+    .select2-container {
+      width: 100% !important;
+    }
+
+    td.selected {
+      background-color: #ffe066 !important;
+      color: black !important;
+    }
+
+    mark {
+      background: #ffe066;
+      color: black;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    /* Highlight entire row on global search match */
+    tr.search-match {
+      color: #fff8b3 !important;
+    }
+
+    /* Make only the table body scrollable */
+    div.dataTables_scrollBody {
+      max-height: 500px !important; /* adjust height as you like */
+      overflow-y: auto !important;
+    }
+    
+  </style>
+
+
+  <h2>Hero Fashion Orders</h2>
+
+  <input type="text" id="globalSearch" placeholder="Global Search...">
+
+  <table id="orderTable" class="display" style="width:100%">
+    <thead>
+      <tr>
+        <th>Image</th>
+        <th>Job No</th>
+        <th>PO No</th>
+        <th>Buyer</th>
+        <th>Company</th>
+        <th>Merch</th>
+        <th>Order Follow Up</th>
+        <th>Delivery Date</th>
+      </tr>
+      <tr >
+        <th></th>
+        <th></th>
+        <th></th>
+        <th></th>
+        <th></th>
+        <th></th>
+        <th></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+  $(document).ready(function() {
+
+    // Fetch data from API
+    $.getJSON("https://app.herofashion.com/order_panda/", function(data) {
+      let rows = "";
+      data.forEach(item => {
+        rows += `
+          <tr>
+            <td><img src="${item.mainimagepath}" width="70" /></td>
+            <td>${item.jobno_oms || ''}</td>
+            <td>
+              ${item.pono || ''}<br>&nbsp;<br>${item.jobno_oms || ''}
+            </td>
+            <td>${item.buyer || ''}</td>
+            <td>${item.company_name || ''}</td>
+            <td>${item.merch || ''}</td>
+            <td>${item.order_follow_up || ''}</td>
+            <td>${item.finaldelvdate || ''}</td>
+          </tr>`;
+      });
+
+      $("#orderTable tbody").html(rows);
+
+      // Initialize DataTable
+      var table = $('#orderTable').DataTable({
+        orderCellsTop: true,
+        fixedHeader: true,
+        paging: false,
+        info: false,
+        scrollY: 500,
+        scrollCollapse: true,
+        searchHighlight: true
+      });
+
+      // ======= Column Dropdown Filters (Select2) =======
+      $('#orderTable thead tr:eq(1) th').each(function(i) {
+        if (i === 0) return; // skip image column
+
+        var column = table.column(i);
+        var select = $('<select><option value="">All</option></select>')
+          .appendTo($(this).empty())
+          .on('change', function () {
+            var val = $.fn.dataTable.util.escapeRegex($(this).val());
+            column.search(val ? '^' + val + '$' : '', true, false).draw();
+          });
+
+        column.data().unique().sort().each(function(d) {
+          if (d && d.trim() !== '') select.append('<option value="' + d + '">' + d + '</option>');
+        });
+
+        select.select2({ placeholder: 'Search...', allowClear: true, width: '100%' });
+      });
+
+      // ======= Global Search + Row Highlight =======
+     $('#globalSearch').on('keyup', function() {
+        table.search(this.value).draw();
+
+        var searchVal = this.value.toLowerCase();
+        
+        $('#orderTable tbody td').each(function() {
+            var cellText = $(this).text().toLowerCase();
+            if (searchVal && cellText.includes(searchVal)) {
+            $(this).css('background-color', '#ffe066');
+            $(this).css('color', 'black');
+            } else {
+            $(this).css('background-color', '');
+            $(this).css('color', '');
+            }
+        });
+        });
+
+      // ======= Word Highlighting (plugin) =======
+      table.on('draw', function() {
+        var body = $(table.table().body());
+        body.unhighlight();
+        if (table.search()) {
+          body.highlight(table.search());
+        }
+      });
+
+      // ======= CELL SELECTION + KEYBOARD NAVIGATION =======
+      var currentCell = null;
+
+      $('#orderTable tbody').on('click', 'td', function() {
+        if (currentCell) $(currentCell).removeClass('selected');
+        currentCell = this;
+        $(this).addClass('selected')[0].scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+
+      $(document).on('keydown', function(e) {
+        if (!currentCell) return;
+        var cell = $(currentCell);
+        var row = cell.parent();
+        var colIndex = cell.index();
+        var nextCell = null;
+
+        if (e.key === "ArrowRight") nextCell = row.children().eq(colIndex + 1);
+        if (e.key === "ArrowLeft") nextCell = row.children().eq(colIndex - 1);
+        if (e.key === "ArrowDown") nextCell = row.next().children().eq(colIndex);
+        if (e.key === "ArrowUp") nextCell = row.prev().children().eq(colIndex);
+
+        if (nextCell && nextCell.length) {
+          $(currentCell).removeClass('selected');
+          currentCell = nextCell;
+          $(currentCell).addClass('selected')[0].scrollIntoView({ block: "nearest", behavior: "smooth" });
+          e.preventDefault();
+        }
+      });
+
+    });
+  });
+  </script>
+
+{% endblock %}

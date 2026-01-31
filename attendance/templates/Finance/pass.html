@@ -1,0 +1,386 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Payment Status Aging Dashboard{% endblock %}
+
+{% block content %}
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+<style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow: hidden; }
+    
+    /* Table & Scrollbar logic */
+    .table-container {
+        height: 60vh;
+        overflow-y: auto;
+        overflow-x: hidden;
+        background: white;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    thead th { position: sticky; top: 0; z-index: 20; background-color: #f8fafc; border-bottom: 1px solid #94a3b8; }
+    tfoot td { position: sticky; bottom: 0; z-index: 20; background-color: #f8fafc; border-top: 1px solid #cbd5e1; }
+    th, td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #f1f5f9; vertical-align: middle; }
+    th:last-child, td:last-child { border-right: none; }
+
+    /* Loading Spinner */
+    .loading-overlay {
+        position: absolute; inset: 0; background: rgba(255,255,255,0.7);
+        display: none; justify-content: center; align-items: center; z-index: 50;
+        backdrop-filter: blur(1px);
+    }
+    .loading-overlay.active { display: flex; }
+    .spinner {
+        width: 40px; height: 40px; border: 4px solid #e2e8f0; 
+        border-top-color: #4f46e5; border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<div class="flex flex-col h-screen overflow-hidden bg-slate-100">
+
+    <nav class="bg-white border-b border-slate-200 z-30 flex-none">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-600 p-2 rounded-lg">
+                        <i class="fa-solid fa-chart-pie text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 tracking-tight">Payment Dashboard</h1>
+                        <p class="text-xs text-slate-500 font-medium">Payment Status & Risk Analysis</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                     <a href="{% url 'attendance:home2' %}" class="text-slate-500 hover:text-indigo-600 font-medium text-sm transition-colors">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hidden lg:block bg-white border-b border-slate-200 shadow-sm z-20 flex-none">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex items-end gap-3 flex-wrap">
+                
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase">Bill Type</label>
+                    <select id="filter_module" onchange="fetchData(1)" class="w-32 text-sm border-slate-300 rounded-md focus:ring-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="">All Types</option>
+                        {% for module_item in module_data %}
+                            <option value="{{ module_item }}">{{ module_item }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase">Incharge</label>
+                    <select id="filter_employees" onchange="fetchData(1)" class="w-32 text-sm border-slate-300 rounded-md focus:ring-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL">All Staff</option>
+                        {% for emp in employees %}
+                            {% if emp.employees %}
+                                <option value="{{ emp.employees }}">{{ emp.employees }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase">Supplier</label>
+                    <select id="filter_supplier" onchange="fetchData(1)" class="w-40 text-sm border-slate-300 rounded-md focus:ring-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL">All Suppliers</option>
+                        {% for s in suppliers %}
+                            <option value="{{ s }}">{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase">Status</label>
+                    <select id="filter_status" onchange="fetchData(1)" class="w-32 text-sm border-slate-300 rounded-md focus:ring-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL">All</option>
+                        <option value="Paid">Paid</option>
+                        <option value="Unpaid">Unpaid</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-2 bg-slate-50 p-1 rounded-md border border-slate-300">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase">Bill Date : </label>
+                    <input type="date" id="bill_from" onchange="fetchData(1)" class="border-0 bg-transparent text-xs font-medium text-slate-700 p-1 w-[105px]">
+                    <span class="text-slate-400 text-xs">to</span>
+                    <input type="date" id="bill_to" onchange="fetchData(1)" class="border-0 bg-transparent text-xs font-medium text-slate-700 p-1 w-[105px]">
+                </div>
+
+                <div class="flex items-center gap-2 bg-slate-50 p-1 rounded-md border border-slate-300">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase">Payment Date : </label>
+                    <input type="date" id="pay_from" onchange="fetchData(1)" class="border-0 bg-transparent text-xs font-medium text-slate-700 p-1 w-[105px]">
+                    <span class="text-slate-400 text-xs">to</span>
+                    <input type="date" id="pay_to" onchange="fetchData(1)" class="border-0 bg-transparent text-xs font-medium text-slate-700 p-1 w-[105px]">
+                </div>
+
+                <button onclick="resetFilters()" class="ml-auto text-sm text-red-500 hover:text-red-700 font-medium px-3 py-2">Reset</button>
+                <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-md shadow-sm transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <main class="flex-1 flex flex-col min-h-0 w-full max-w-8xl mx-auto overflow-hidden relative">
+        
+        <div id="loadingIndicator" class="loading-overlay">
+            <div class="spinner"></div>
+        </div>
+
+        <div class="flex-none p-4 sm:px-6 lg:px-8 z-10 bg-slate-100">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Total Bills</p>
+                        <h3 class="text-3xl font-bold text-slate-800 mt-1" id="stat_total">0</h3>
+                        <p class="text-xs text-indigo-500 mt-1 font-semibold" id="stat_showing">Showing 0 – 0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600">
+                        <i class="fa-solid fa-file-invoice-dollar text-xl"></i>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <p class="text-sm font-medium text-slate-500">Risk Assessment</p>
+                        <span class="text-xs text-slate-400" id="currentDate"></span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="bg-emerald-50 border border-emerald-100 p-2 rounded-lg text-center">
+                            <p class="text-lg font-bold text-emerald-700" id="stat_normal">0</p>
+                            <p class="text-[9px] uppercase font-bold text-emerald-600">Normal</p>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-100 p-2 rounded-lg text-center">
+                            <p class="text-lg font-bold text-amber-700" id="stat_risk">0</p>
+                            <p class="text-[9px] uppercase font-bold text-amber-600">Risk</p>
+                        </div>
+                        <div class="bg-rose-50 border border-rose-100 p-2 rounded-lg text-center">
+                            <p class="text-lg font-bold text-rose-700" id="stat_high">0</p>
+                            <p class="text-[9px] uppercase font-bold text-rose-600">High Risk</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex-1 px-4 sm:px-6 lg:px-8 pb-4 overflow-hidden">
+            <div class="table-container">
+                <table id="ageingTable" class="table-fixed">
+                    <thead>
+                        <tr>
+                            <th class="w-[4%] text-xs font-bold text-slate-600 uppercase">SL</th>
+                            <th class="w-[9%] text-xs font-bold text-slate-600 uppercase">Bill Date</th>
+                            <th class="w-[9%] text-xs font-bold text-slate-600 uppercase">P-Date</th>
+                            <th class="w-[7%] text-xs font-bold text-slate-600 uppercase text-center">Ageing</th>
+                            <th class="w-[8%] text-xs font-bold text-slate-600 uppercase">Status</th>
+                            <th class="w-[7%] text-xs font-bold text-slate-600 uppercase">Type</th>
+                            <th class="w-[14%] text-xs font-bold text-slate-600 uppercase">Supplier</th>
+                            <th class="w-[11%] text-xs font-bold text-slate-600 uppercase">User</th>
+                            <th class="w-[11%] text-xs font-bold text-slate-600 uppercase">Incharge</th>
+                            <th class="w-[10%] text-xs font-bold text-slate-600 uppercase">Bill No</th>
+                            <th class="w-[10%] text-right text-xs font-bold text-slate-600 uppercase">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="bg-white">
+                        </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="11">
+                                <div class="flex items-center justify-between gap-4 py-1">
+                                    <div class="text-sm text-slate-600" id="paginationInfo">Page 1 of 1</div>
+                                    <nav class="flex items-center gap-1" id="paginationControls"></nav>
+                                </div>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    // --- API Configuration ---
+    const API_ENDPOINT = "https://app.herofashion.com/attendance/passing_api/";
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Set Today's Date
+        const today = new Date();
+        document.getElementById('currentDate').textContent = today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        
+        // Initial Fetch
+        fetchData(1);
+        fetchData(2);
+    });
+
+    // --- Main Fetch Function ---
+    async function fetchData(page = 1) {
+        const loader = document.getElementById('loadingIndicator');
+        loader.classList.add('active');
+
+        // Collect Filter Values
+        const params = new URLSearchParams({
+            page: page,
+            module: document.getElementById('filter_module').value,
+            employees: document.getElementById('filter_employees').value,
+            supplier: document.getElementById('filter_supplier').value,
+            payment_status: document.getElementById('filter_status').value,
+
+            bill_from: document.getElementById('bill_from').value,
+            bill_to: document.getElementById('bill_to').value,
+
+            pay_from: document.getElementById('pay_from').value,
+            pay_to: document.getElementById('pay_to').value
+        });
+
+
+        try {
+            const response = await fetch(`${API_ENDPOINT}?${params.toString()}`);
+            if (!response.ok) throw new Error('Network response was not ok');
+            
+            const data = await response.json();
+            
+            // Render UI
+            renderTable(data.results, data.start_index);
+            renderStats(data);
+            renderPagination(data);
+
+        } catch (error) {
+            console.error('Fetch Error:', error);
+            document.getElementById('tableBody').innerHTML = `
+                <tr><td colspan="11" class="text-center text-red-500 py-10 font-medium">
+                    Error loading data. Check API connection.
+                </td></tr>`;
+        } finally {
+            loader.classList.remove('active');
+        }
+    }
+
+    // --- Render Table ---
+    function renderTable(items, startIndex) {
+        const tbody = document.getElementById('tableBody');
+        
+        if (!items || items.length === 0) {
+            tbody.innerHTML = `
+                <tr><td colspan="11" class="text-center text-slate-400 py-20">
+                    No records found matching filters.
+                </td></tr>`;
+            return;
+        }
+
+        const html = items.map((item, index) => {
+            const aging = item.calculated_aging || 0;
+            let badgeClass = aging <= 30 ? 'bg-emerald-100 text-emerald-800 border-emerald-200' :
+                             aging <= 45 ? 'bg-amber-100 text-amber-800 border-amber-200' : 
+                             'bg-rose-100 text-rose-800 border-rose-200';
+
+            // Formatters
+            const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-GB') : '-';
+            const fmtMoney = (m) => m ? `₹${Number(m).toLocaleString('en-IN')}` : '-';
+
+            return `
+                <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100 text-sm">
+                    <td class="text-slate-500 font-mono py-3 px-3">${startIndex + index}</td>
+                    <td class="text-slate-600 truncate px-3">${fmtDate(item.billdate)}</td>
+                    <td class="text-slate-600 truncate px-3">${fmtDate(item.paymentdate)}</td>
+                    <td class="text-center px-3">
+                        <span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold border w-12 text-center ${badgeClass}">
+                            ${aging}
+                        </span>
+                    </td>
+                    <td class="text-slate-700 font-medium px-3">${item.paymentstatus || '-'}</td>
+                    <td class="px-3">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            ${item.module || '-'}
+                        </span>
+                    </td>
+                    <td class="text-slate-800 font-medium truncate px-3" title="${item.suppliers}">${item.suppliers || '-'}</td>
+                    <td class="text-slate-600 truncate px-3">${item.user_name || '-'}</td>
+                    <td class="text-slate-600 truncate px-3">${item.employees || '-'}</td>
+                    <td class="text-slate-600 font-mono truncate px-3">${item.billno || '-'}</td>
+                    <td class="text-right font-bold text-slate-800 font-mono px-3">${fmtMoney(item.amount)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        tbody.innerHTML = html;
+    }
+
+    // --- Render Stats ---
+    function renderStats(data) {
+        const stats = data.stats || { normal: 0, risk: 0, high_risk: 0 };
+        document.getElementById('stat_total').innerText = data.total_count || 0;
+        document.getElementById('stat_normal').innerText = stats.normal;
+        document.getElementById('stat_risk').innerText = stats.risk;
+        document.getElementById('stat_high').innerText = stats.high_risk;
+
+        const end = data.end_index || 0;
+        const start = data.total_count === 0 ? 0 : data.start_index;
+        document.getElementById('stat_showing').innerText = `Showing ${start} – ${end}`;
+    }
+
+    // --- Render Pagination ---
+    function renderPagination(data) {
+        const nav = document.getElementById('paginationControls');
+        const info = document.getElementById('paginationInfo');
+        const current = data.page || 1;
+        const total = data.total_pages || 1;
+
+        info.innerText = `Page ${current} of ${total}`;
+
+        let btns = '';
+        if (data.has_previous) {
+            btns += `<button onclick="fetchData(${current - 1})" class="px-3 py-1 rounded bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs shadow-sm">Prev</button>`;
+        }
+        
+        const start = Math.max(1, current - 2);
+        const end = Math.min(total, current + 2);
+        for (let i = start; i <= end; i++) {
+            const active = i === current ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white border-slate-300 hover:bg-slate-50 text-slate-600';
+            btns += `<button onclick="fetchData(${i})" class="px-3 py-1 rounded text-xs font-medium shadow-sm border ${active}">${i}</button>`;
+        }
+
+        if (data.has_next) {
+            btns += `<button onclick="fetchData(${current + 1})" class="px-3 py-1 rounded bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 text-xs shadow-sm">Next</button>`;
+        }
+        nav.innerHTML = btns;
+    }
+
+    function resetFilters() {
+        document.getElementById('filter_module').value = "";
+        document.getElementById('filter_employees').value = "ALL";
+        document.getElementById('filter_supplier').value = "ALL";
+        document.getElementById('filter_status').value = "ALL";
+        document.getElementById('filter_from').value = "";
+        document.getElementById('filter_to').value = "";
+        fetchData(1);
+    }
+
+    // --- Export to Excel Function ---
+    function exportToExcel() {
+        // 1. Select the table
+        const table = document.getElementById('ageingTable');
+        
+        // 2. Convert table to a SheetJS workbook
+        // { raw: true } ensures dates and numbers are kept as raw values if possible
+        const wb = XLSX.utils.table_to_book(table, { sheet: "Aging Report", raw: true });
+
+        // 3. Write and Download the file
+        // Generate a filename with the current date
+        const dateStr = new Date().toISOString().split('T')[0];
+        XLSX.writeFile(wb, `Payment_Aging_Dashboard_${dateStr}.xlsx`);
+    }
+</script>
+{% endblock %}

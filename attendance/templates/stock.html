@@ -1,0 +1,432 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Production Dashboard{% endblock %}
+
+{% block content %}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --font-inter: 'Inter', sans-serif;
+  }
+  
+  body {
+    font-family: var(--font-inter);
+    background-color: #d5d7d8; /* Slate 50 */
+  }
+
+  /* === Custom Scrollbar === */
+  .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+  .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+  .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+  /* === Table Logic === */
+  .table-container {
+    background: white;
+    border-radius: 1rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
+    overflow: hidden;
+    display: flex; flex-direction: column; height: 100%;
+    border: 1px solid #e2e8f0;
+  }
+
+  .flex-table { display: flex; flex-direction: column; height: 100%; }
+  
+  .flex-table-header {
+    background: #f8fafc;
+    border-bottom: 2px solid #e2e8f0;
+    flex: 0 0 auto;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #475569;
+
+  }
+
+  .flex-table-body {
+    flex: 1 1 auto; overflow-y: auto; background: white;
+  }
+
+  .flex-row { display: flex; width: 100%; }
+
+  .flex-cell {
+    display: flex; align-items: center; justify-content: center;
+    padding: 0.65rem 0.5rem;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    border-top: 1px solid #f1f5f9;
+    transition: background-color 0.2s;
+  }
+  
+  .merged-cell { border-top: none !important; }
+  
+  /* Row Hover Effect */
+  .data-row:hover .flex-cell { background-color: #f8fafc; }
+
+  /* Columns */
+  .col-img    { flex: 0 0 4%; justify-content: center; }
+  .col-job    { flex: 0 0 10%; justify-content: flex-start; padding-left: 1rem; }
+  .col-merch  { flex: 0 0 6%; }
+  .col-unit   { flex: 0 0 6%; }
+  .col-desc   { flex: 0 0 16%; justify-content: flex-start; }
+  .col-color  { flex: 0 0 9%; justify-content: flex-start; }
+  .col-qty    { flex: 0 0 7%; justify-content: flex-end; padding-right: 1.5rem; }
+  .col-stage  { flex: 0 0 7%; justify-content: center; } 
+
+  .header-group {
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 0.65rem;
+    border-right: 1px solid #e2e8f0;
+    justify-content: center;
+  }
+  
+  .nums { font-feature-settings: "tnum"; font-variant-numeric: tabular-nums; }
+</style>
+
+<div class="h-screen w-full flex flex-col overflow-hidden text-slate-800">
+
+  <div class="flex-shrink-0 px-4 pt-4 pb-2 space-y-4">
+    
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+          <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+          Production Floor
+        </h1>
+        <p class="text-xs text-slate-500 font-medium ml-8">Live monitoring & stage tracking</p>
+      </div>
+      
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+          <span class="text-xs font-semibold text-slate-600">{{ data_count }} Records</span>
+        </div>
+        <button id="clearFiltersBtn" type="button" class="group flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-red-600 bg-white hover:bg-red-50 px-3 py-1.5 rounded-full transition border border-slate-200 hover:border-red-200 shadow-sm">
+           <span>Reset Filters</span>
+           <svg class="w-3 h-3 group-hover:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-1">
+      <form method="get" id="filterForm" class="grid grid-cols-1 md:grid-cols-4 gap-1">
+        
+        <div class="relative group">
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <svg class="h-4 w-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          </div>
+          <input type="text" name="search" id="globalSearch" placeholder="Search Job No..." 
+                 class="w-full pl-9 pr-3 py-2 bg-transparent text-sm font-medium text-slate-700 placeholder-slate-400 outline-none rounded-lg focus:bg-slate-50 transition-colors"
+                 value="{{ request.GET.search|default:'' }}">
+        </div>
+        
+        <div class="relative border-l border-slate-100">
+           <select name="unit" class="w-full py-2 px-3 bg-transparent text-sm font-medium text-slate-600 outline-none cursor-pointer hover:bg-slate-50 rounded-lg transition-colors appearance-none">
+            <option value="ALL" {% if request.GET.unit == 'ALL' %}selected{% endif %}>All Units</option>
+            <option value="UNIT-1" {% if request.GET.unit == 'UNIT-1' %}selected{% endif %}>Unit 1</option>
+            <option value="UNIT-2" {% if request.GET.unit == 'UNIT-2' %}selected{% endif %}>Unit 2</option>
+            <option value="UNIT-3" {% if request.GET.unit == 'UNIT-3' %}selected{% endif %}>Unit 3</option>
+            <option value="UNIT-4" {% if request.GET.unit == 'UNIT-4' %}selected{% endif %}>Unit 4</option>
+            <option value="UNIT-5" {% if request.GET.unit == 'UNIT-5' %}selected{% endif %}>Unit 5</option>
+          </select>
+          <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+            <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+          </div>
+        </div>
+
+        <div class="relative border-l border-slate-100">
+           <select name="jobno" class="w-full py-2 px-3 bg-transparent text-sm font-medium text-slate-600 outline-none cursor-pointer hover:bg-slate-50 rounded-lg transition-colors appearance-none">
+            <option value="">Select Job No</option>
+            {% for row in job_datas %}
+              <option value="{{ row }}" {% if request.GET.jobno == row %}selected{% endif %}>{{ row }}</option>
+            {% endfor %}
+          </select>
+          <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+            <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+          </div>
+        </div>
+
+        <div class="relative border-l border-slate-100">
+           <select name="merch" class="w-full py-2 px-3 bg-transparent text-sm font-medium text-slate-600 outline-none cursor-pointer hover:bg-slate-50 rounded-lg transition-colors appearance-none">
+             <option value="">Merchandiser</option>
+             <option value="M1" {% if m1 == 'M1' %}selected{% endif %}>M1</option>
+             <option value="M2" {% if m2 == 'M2' %}selected{% endif %}>M2</option>
+          </select>
+          <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+            <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="flex-grow px-4 pb-4 overflow-hidden flex flex-col relative">
+    
+    <div class="lg:hidden w-full h-full overflow-y-auto custom-scroll pb-24">
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            {% for row in datas %}
+            <div class="bg-white rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-slate-100 overflow-hidden flex flex-col hover:border-indigo-200 transition-colors">
+                
+                <div class="p-3 bg-slate-50/50 border-b border-slate-100 flex items-start justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="h-10 w-10 flex-shrink-0 bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden relative">
+                            {% if row.Image %}
+                            <img src="{{ row.Image }}" class="w-full h-full object-cover preview-image cursor-pointer" alt="img">
+                            {% else %}
+                            <div class="w-full h-full flex items-center justify-center bg-slate-50 text-slate-300">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-slate-800">{{ row.jobno }}</div>
+                            <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1">
+                                <span>{{ row.unit }}</span>
+                                <span class="text-slate-300">&bull;</span>
+                                <span>{{ row.o_merch }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="block text-[9px] text-slate-400 uppercase font-bold">Qty</span>
+                        <span class="block text-sm font-bold text-indigo-600 nums">{{ row.o_ordqty }}</span>
+                    </div>
+                </div>
+                
+                <div class="p-3">
+                    <div class="text-xs text-slate-600 font-medium mb-3 line-clamp-1" title="{{row.topbottom_des}}">{{ row.topbottom_des }}</div>
+                    
+                    <div class="grid grid-cols-5 gap-2">
+                        <div class="flex flex-col items-center bg-slate-50 p-2 rounded border border-slate-100 min-w-[50px]">
+                            <span class="text-[8px] text-slate-400 uppercase font-bold mb-1">Bit</span>
+                            <span class="text-xs font-bold text-slate-700 nums">{{ row.bc }}</span>
+                        </div>
+                        <div class="flex flex-col items-center bg-orange-50 p-2 rounded border border-orange-100 min-w-[50px]">
+                            <span class="text-[8px] text-orange-400 uppercase font-bold mb-1">Sew</span>
+                            <span class="text-xs font-bold text-orange-600 nums">{{ row.sew }}</span>
+                        </div>
+                        <div class="flex flex-col items-center bg-blue-50 p-2 rounded border border-blue-100 min-w-[50px]">
+                            <span class="text-[8px] text-blue-400 uppercase font-bold mb-1">Fin</span>
+                            <span class="text-xs font-bold text-blue-600 nums">{{ row.fc }}</span>
+                        </div>
+                        <div class="flex flex-col items-center bg-slate-50 p-2 rounded border border-slate-100 min-w-[50px]">
+                            <span class="text-[8px] text-slate-400 uppercase font-bold mb-1">Iron</span>
+                            <span class="text-xs font-bold text-slate-700 nums">{{ row.ir }}</span>
+                        </div>
+                        <div class="flex flex-col items-center bg-emerald-50 p-2 rounded border border-emerald-100 min-w-[50px]">
+                            <span class="text-[8px] text-emerald-400 uppercase font-bold mb-1">Pack</span>
+                            <span class="text-xs font-bold text-emerald-600 nums">{{ row.pac }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-span-full flex flex-col items-center justify-center py-10 text-slate-400 h-64">
+                <svg class="w-12 h-12 mb-3 opacity-20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <p class="text-sm font-medium">No records found matching filters</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="hidden lg:block h-full">
+      <div class="table-container">
+        <div class="flex-table">
+          
+          <div class="flex-table-header shadow-sm z-10">
+              
+              <div class="flex-row border-b border-slate-200 text-xs font-bold text-slate-500 bg-slate-50">
+                  <div class="flex-cell border-r border-slate-200" style="flex: 0 0 4%"></div>
+                  
+                  <div class="flex-cell justify-center border-r border-slate-200 text-[15px] text-slate-600 bg-slate-100" style="flex: 0 0 54%">
+                      ORDER DETAILS
+                  </div>
+                  
+                  <div class="flex-cell justify-center border-r border-slate-200 text-[15px] " style="flex: 0 0 7%">
+                      INPUT
+                  </div>
+
+                  <div class="flex-cell justify-center border-r border-slate-200 text-orange-600 bg-orange-50 text-[15px] " style="flex: 0 0 7%">
+                      SEWING
+                  </div>
+
+                  <div class="flex-cell justify-center border-r border-slate-200 text-blue-600 bg-blue-50 text-[15px] " style="flex: 0 0 14%">
+                      CHECKING
+                  </div>
+
+                  <div class="flex-cell justify-center text-emerald-600 bg-emerald-50 text-[15px] " style="flex: 0 0 14%">
+                      FINISHING
+                  </div>
+              </div>
+
+              <div class="flex-row bg-white">
+                  <div class="flex-cell col-img text-[#9CC6DB] text-[12px] font-bold border-r border-slate-200">IMG</div>
+                  <div class="flex-cell col-job text-[#9CC6DB] text-[12px] font-bold border-r border-slate-200">JOB NO</div>
+                  <div class="flex-cell col-merch text-[#9CC6DB] text-[12px] font-bold border-r border-slate-200">MERCH</div>
+                  <div class="flex-cell col-unit text-[#9CC6DB] text-[12px] font-bold border-r border-slate-200">UNIT</div>
+                  <div class="flex-cell col-desc text-[#9CC6DB] text-[12px] font-bold border-r border-slate-200">DESCRIPTION</div>
+                  <div class="flex-cell col-color text-[#9CC6DB] text-[12px] font-bold border-r border-slate-200">COLOR</div>
+                  <div class="flex-cell col-qty text-[#9CC6DB] text-[12px] font-bold border-r border-slate-200">QTY</div>
+
+                  <div class="flex-cell col-stage text-[12px] font-bold text-slate-500 border-r border-slate-200">BIT CHECKING</div>
+                  <div class="flex-cell col-stage text-[12px] font-bold text-orange-600 bg-orange-50/30 border-r border-slate-200">SEWING</div>
+                  <div class="flex-cell col-stage text-[12px] font-bold text-blue-600 bg-blue-50/30 border-r border-slate-200">FIRST</div>
+                  <div class="flex-cell col-stage text-[12px] font-bold text-blue-600 bg-blue-50/30 border-r border-slate-200">FINAL</div>
+                  <div class="flex-cell col-stage text-[12px] font-bold text-emerald-600 bg-emerald-50/30 border-r border-slate-200">IRON</div>
+                  <div class="flex-cell col-stage text-[12px] font-bold text-emerald-600 bg-emerald-50/30 border-r border-slate-200">PACK</div>
+              </div>
+          </div>
+
+          <div class="flex-table-body custom-scroll">
+             {% for row in datas %}
+             <div class="flex-row data-row group text-xs text-slate-600 font-medium">
+               
+               {% ifchanged row.jobno %}
+                   <div class="flex-cell col-img border-r border-slate-100 relative">
+                     <div class="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500 rounded-r"></div>
+                     {% if row.Image %}
+                       <img src="{{ row.Image }}" class="w-8 h-8 rounded-lg border border-slate-200 object-cover preview-image cursor-pointer hover:scale-110 transition shadow-sm" loading="lazy">
+                     {% else %}
+                        <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-300">
+                           <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" /></svg>
+                        </div>
+                     {% endif %}
+                   </div>
+               {% else %}
+                   <div class="flex-cell col-img border-r border-slate-100 merged-cell relative">
+                     <div class="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500/20 rounded-r"></div>
+                   </div>
+               {% endifchanged %}
+
+               {% ifchanged row.jobno %}
+                   <div class="flex-cell col-job font-bold text-slate-800 border-r border-slate-100">
+                       {{ row.jobno }}
+                   </div>
+               {% else %}
+                   <div class="flex-cell col-job border-r border-slate-100 merged-cell"></div>
+               {% endifchanged %}
+
+               {% ifchanged row.jobno row.o_merch %}
+                   <div class="flex-cell col-merch text-slate-500 border-r border-slate-100">
+                       {{ row.o_merch }}
+                   </div>
+               {% else %}
+                   <div class="flex-cell col-merch border-r border-slate-100 merged-cell"></div>
+               {% endifchanged %}
+
+               {% ifchanged row.jobno row.unit %}
+                   <div class="flex-cell col-unit border-r border-slate-100">
+                      <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200 text-[12px] font-bold">{{ row.unit }}</span>
+                   </div>
+               {% else %}
+                   <div class="flex-cell col-unit border-r border-slate-100 merged-cell"></div>
+               {% endifchanged %}
+
+               {% ifchanged row.jobno row.topbottom_des %}
+                   <div class="flex-cell col-desc text-slate-500 border-r border-slate-100" title="{{ row.topbottom_des }}">
+                      {{ row.topbottom_des }}
+                   </div>
+               {% else %}
+                   <div class="flex-cell col-desc border-r border-slate-100 merged-cell"></div>
+               {% endifchanged %}
+
+               {% ifchanged row.jobno row.clr %}
+                   <div class="flex-cell col-color text-slate-700 border-r border-slate-100">
+                       {{ row.clr }}
+                   </div>
+               {% else %}
+                   <div class="flex-cell col-color border-r border-slate-100 merged-cell"></div>
+               {% endifchanged %}
+
+               {% ifchanged row.jobno row.o_ordqty %}
+                   <div class="flex-cell col-qty font-bold text-slate-800 bg-slate-50 border-r border-slate-100 nums">
+                       {{ row.o_ordqty }}
+                   </div>
+               {% else %}
+                   <div class="flex-cell col-qty bg-slate-50 border-r border-slate-100 merged-cell"></div>
+               {% endifchanged %}
+
+               <div class="flex-cell col-stage border-r border-slate-100 nums text-slate-400">{{ row.bc }}</div>
+               
+               <div class="flex-cell col-stage border-r border-slate-100 nums font-bold text-orange-600 bg-orange-50/10 group-hover:bg-orange-50/50 transition-colors">
+                 {{ row.sew }}
+               </div>
+               
+               <div class="flex-cell col-stage border-r border-slate-100 nums text-blue-600 bg-blue-50/10 group-hover:bg-blue-50/50 transition-colors">{{ row.tc }}</div>
+               <div class="flex-cell col-stage border-r border-slate-100 nums text-blue-600 bg-blue-50/10 group-hover:bg-blue-50/50 transition-colors">{{ row.fc }}</div>
+               
+               <div class="flex-cell col-stage border-r border-slate-100 nums text-emerald-600 bg-emerald-50/10 group-hover:bg-emerald-50/50 transition-colors">{{ row.ir }}</div>
+               <div class="flex-cell col-stage border-r border-slate-100 nums font-bold text-emerald-600 bg-emerald-50/20 group-hover:bg-emerald-50/50 transition-colors">
+                 {{ row.pac }}
+               </div>
+
+             </div>
+             {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div> 
+</div>
+
+<div id="imageModal" class="hidden fixed inset-0 bg-slate-900/80  flex items-center justify-center p-4 backdrop-blur-sm transition-opacity duration-300 z-50">
+    <div class="relative max-w-4xl w-full flex justify-center">
+        <img id="modalImage" src="" class="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl transition-all duration-300 transform scale-95 ring-1 ring-white/20" />
+        <button id="closeModalBtn" class="absolute -top-12 right-0 text-white/70 hover:text-white transition transform hover:rotate-90">
+            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+    </div>
+</div>
+
+<script>
+  // -- Optimized Logic without Loader --
+  const filterForm = document.getElementById("filterForm");
+  const globalSearch = document.getElementById("globalSearch");
+  
+  // 1. Auto submit selects (Instant, no loader)
+  document.querySelectorAll("#filterForm select").forEach(el => {
+    el.addEventListener("change", () => { filterForm.submit(); });
+  });
+
+  // 2. Search Debounce
+  let timer;
+  globalSearch.addEventListener("keyup", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { filterForm.submit(); }, 600);
+  });
+
+  // 3. Reset Button
+  document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+    window.location.href = window.location.pathname; 
+  });
+
+  // 4. Modal Logic
+  const modal = document.getElementById('imageModal');
+  const modalImg = document.getElementById('modalImage');
+
+  document.addEventListener('click', (e) => {
+    if(e.target.classList.contains('preview-image')) {
+      modalImg.src = e.target.src;
+      modal.classList.remove('hidden');
+      setTimeout(()=> modalImg.classList.remove('scale-95'), 10);
+    }
+  });
+
+  const closeModal = () => {
+    modalImg.classList.add('scale-95');
+    setTimeout(() => modal.classList.add('hidden'), 200); 
+  };
+  modal.addEventListener('click', (e) => { if(e.target === modal) closeModal(); });
+  document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+</script>
+
+{% endblock %}

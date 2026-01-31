@@ -1,0 +1,153 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+<!-- AG Grid CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css" />
+
+<style>
+#myGrid {
+    height: 700px;
+    width: 100%;
+    box-sizing: border-box;
+}
+.page-title {
+    background: #f8d7da;
+    padding: 10px 16px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 18px;
+    border-radius: 6px;
+}
+#rowCount { text-align: right; margin-top: 8px; font-weight: 600; color: #374151; }
+.search-highlight {
+    background-color: #facc15;
+    color: black;
+    font-weight: bold;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+</style>
+
+<div class="bg-gray-100 p-6 w-full">
+    <div class="page-title">Accessory PO vs PI</div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+        <input type="text" id="globalFilter" placeholder="Search all columns..." 
+               style="padding:8px; border:1px solid #d1d5db; border-radius:6px; width:320px;">
+        <div id="rowCount"></div>
+    </div>
+
+    <div style="margin-top:12px;" class="overflow-auto">
+        <div id="myGrid" class="ag-theme-alpine shadow-lg rounded-lg"></div>
+    </div>
+</div>
+
+<!-- AG Grid JS -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const gridDiv = document.querySelector("#myGrid");
+    const existingDataMap = new Map();
+
+    // Highlight search terms
+    function highlight(value, text) {
+        if (!value || !text) return value || "";
+        const regex = new RegExp(`(${text})`, "gi");
+        return String(value).replace(regex, '<span class="search-highlight">$1</span>');
+    }
+
+    const createRenderer = (field) => (params) => {
+        const g = document.getElementById("globalFilter").value.toLowerCase();
+        const fModel = params.api.getFilterModel()[field];
+        const text = fModel?.filter?.toLowerCase() || g;
+        return highlight(params.value, text);
+    };
+
+    // Column Definitions
+    const columnDefs = [
+        { headerName: "Order No", field: "orderno", cellRenderer: createRenderer("orderno"), width: 150 },
+        { headerName: "Supplier", field: "supplier", cellRenderer: createRenderer("supplier"), width: 200 },
+        { headerName: "Date", field: "date", valueFormatter: dateFmt, width: 140 },
+        { headerName: "PI Date", field: "pidate", valueFormatter: dateFmt, width: 140 },
+        { headerName: "Accessory Group", field: "accessorygroup", cellRenderer: createRenderer("accessorygroup"), width: 200 },
+        { headerName: "Accessory", field: "accessory", cellRenderer: createRenderer("accessory"), width: 180 },
+        { headerName: "Colour", field: "colour", cellRenderer: createRenderer("colour"), width: 160 },
+        { headerName: "Accessory Size", field: "accessorysize", cellRenderer: createRenderer("accessorysize"), width: 150 },
+        { headerName: "PO", field: "po", valueFormatter: numberFmt, width: 120, filter: 'agNumberColumnFilter' },
+        { headerName: "PI", field: "pi", valueFormatter: numberFmt, width: 120, filter: 'agNumberColumnFilter' },
+        { headerName: "Days", field: "days", valueFormatter: numberFmt, width: 100 },
+        { headerName: "Completed", field: "completed", valueFormatter: (p)=>p.value ? "✔️" : "", width: 110, cellStyle: {textAlign: "center"} },
+    ];
+
+    function dateFmt(params) {
+        if (!params.value) return "";
+        const d = new Date(params.value);
+        return d.toLocaleDateString("en-GB");
+    }
+    function numberFmt(params) {
+        return params.value != null ? Number(params.value).toLocaleString() : "";
+    }
+
+    const gridOptions = {
+        columnDefs,
+        defaultColDef: { sortable: true, filter: true, floatingFilter: true, resizable: true },
+        rowSelection: "multiple",
+        animateRows: true,
+        getRowId: (params) => params.data.orderno + params.data.accessory,
+        onModelUpdated: updateRowCount,
+        onFilterChanged: () => gridOptions.api.refreshCells({ force: true }),
+    };
+
+    new agGrid.Grid(gridDiv, gridOptions);
+
+    // Update Row Count
+    function updateRowCount() {
+        const api = gridOptions.api;
+        if (!api) return;
+        const displayed = api.getDisplayedRowCount();
+        const total = existingDataMap.size;
+        document.getElementById("rowCount").textContent =
+            displayed === total ? `Total Rows: ${total}` : `Showing ${displayed} of ${total} rows`;
+    }
+
+    // Fetch and Update Data
+    async function fetchData() {
+        try {
+            const res = await fetch("/accessory_po/");
+            const newData = await res.json();
+
+            const inserts = [], updates = [];
+            newData.forEach(row => {
+                const key = row.orderno + "_" + row.accessory;
+                const old = existingDataMap.get(key);
+                if (!old) inserts.push(row);
+                else if (JSON.stringify(old) !== JSON.stringify(row)) updates.push(row);
+                existingDataMap.set(key, row);
+            });
+
+            if (inserts.length || updates.length) {
+                gridOptions.api.applyTransaction({ add: inserts, update: updates });
+                gridOptions.api.refreshCells({ force: true });
+            }
+
+            updateRowCount();
+        } catch (err) {
+            console.error("Error fetching data:", err);
+        }
+    }
+
+    // Global Filter
+    document.getElementById("globalFilter").addEventListener("input", (e) => {
+        gridOptions.api.setQuickFilter(e.target.value);
+        gridOptions.api.refreshCells({ force: true });
+    });
+
+    fetchData();
+    setInterval(fetchData, 5000); // 5s smooth refresh
+});
+</script>
+
+{% endblock %}

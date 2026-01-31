@@ -1,0 +1,267 @@
+{% extends 'mains.html' %}
+
+{% block content %}
+
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script>
+
+  <style>
+    #myGrid {
+       height: 85vh !important; 
+       width: 100%;
+       background: white;
+       z-index: -1000;
+    }
+  </style>
+
+<div class="p-8">
+<div id="myGrid"></div>
+
+<script>
+
+agGrid.LicenseManager.setLicenseKey(
+"[TRIAL]_this_{AG_Charts_and_AG_Grid}_Enterprise_key_{AG-104897}_is_granted_for_evaluation_only___Use_in_production_is_not_permitted___Please_report_misuse_to_legal@ag-grid.com___For_help_with_purchasing_a_production_key_please_contact_info@ag-grid.com___You_are_granted_a_{Single_Application}_Developer_License_for_one_application_only___All_Front-End_JavaScript_developers_working_on_the_application_would_need_to_be_licensed___This_key_will_deactivate_on_{30 November 2025}____[v3]_[0102]_MTc2NDQ2MDgwMDAwMA==a97c0b249a2f0bd2a1ed2c10804b61b5"
+);
+
+
+function imageCellRenderer(params) {
+  if (!params.value) return '';
+  return `<img src="${params.value}" alt="image" style="width: 50px; height: 50px; object-fit: contain;" />`;
+}
+
+// function imageCellRenderer(params) {
+//   if (!params.value) return '';
+//   return `
+//     <div style="display:flex;align-items:center;justify-content:center;width:80px;height:80px;overflow:hidden;">
+//       <img src="${params.value}" alt="image" style="width:60%;height:60%;object-fit:contain;display:block;" />
+//     </div>
+//   `;
+// }
+
+
+const gridOptions = {
+
+  /* ----------------------------------------------------
+        APPLY ROW COLOR BASED ON emp.pers (d1)
+  ---------------------------------------------------- */
+  getRowStyle: params => {
+    const pers = Number(params.data?.d1);
+    if (pers <= 0) {
+      return { backgroundColor: "rgba(0, 0, 0, 0)" };   // WHITE
+    }  
+    if (pers <= 30) {
+      return { backgroundColor: "rgba(255, 247, 247, 0.83)" };   // RED
+    } 
+    if (pers > 30 && pers <= 70) {
+      return { backgroundColor: "rgba(247, 248, 255, 0.83)" };   // BLUE
+    }
+    if (pers > 70) {
+      return { backgroundColor: "rgba(247, 255, 248, 0.83)" };   // GREEN
+    }
+    return null;
+  },
+
+  sideBar: "filters",
+  animateRows: true,
+
+  columnDefs: [
+    {
+      field: "dt",
+      headerName: "Date",
+      filter: "agTextColumnFilter",
+      floatingFilter: true,
+      cellRenderer: "agGroupCellRenderer",
+
+      valueGetter: params => {
+        if (!params.data?.c1) return null;
+        const d = new Date(params.data.c1);
+        return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+      },
+
+      valueFormatter: params => params.value,
+
+      keyCreator: params => params.value,
+
+      comparator: (a, b) => {
+        const [d1, m1, y1] = a.split("/").map(Number);
+        const [d2, m2, y2] = b.split("/").map(Number);
+        return new Date(y1, m1 - 1, d1) - new Date(y2, m2 - 1, d2);
+      }
+    },
+    { field: "e1", headerName: "Dept", filter: "agSetColumnFilter", floatingFilter: true,editable: false, },
+    { field: "b1", headerName: "Emp Id", filter: "agNumberColumnFilter", floatingFilter: true,editable: false, },
+    { field: "a1", headerName: "Name", filter: "agTextColumnFilter", floatingFilter: true , editable: false,},
+    {
+          headerName: 'Image',
+          field: 'img',
+          filter: 'agTextColumnFilter',
+          floatingFilter: true,
+          editable: false,
+          flex: 1,
+          minWidth: 150,
+          cellRenderer: imageCellRenderer,
+          sortable: false,
+          filterParams: { suppressFilterButton: true } // optional, images may not need filtering UI
+        },
+    { field: "g1", headerName: "Shift", filter: "agTextColumnFilter", floatingFilter: true,editable: false, },
+    { field: "h1", headerName: "Total Mins", filter: "agTextColumnFilter", floatingFilter: true ,editable: false,},
+    { field: "f1", headerName: "Minutes", filter: "agNumberColumnFilter", floatingFilter: true, editable: false, },
+    // { field: "d1", headerName: "Pers", filter: "agNumberColumnFilter", floatingFilter: true },
+    { 
+      field: "d1", 
+      headerName: "Pers", 
+      filter: "agNumberColumnFilter", 
+      floatingFilter: true,
+      editable: false,
+
+      // Numeric comparator to ensure sorting works properly
+      comparator: (valueA, valueB) => {
+        return valueA - valueB;
+      },
+
+      cellStyle: params => {
+        const p = Number(params.value);
+
+        if (p <= 30) {
+          return { color: "red", fontWeight: "bold" };
+        }
+        if (p > 30 && p <= 70) {
+          return { color: "blue", fontWeight: "bold" };
+        }
+        if (p > 70) {
+          return { color: "green", fontWeight: "bold" };
+        }
+        return null;
+      }
+    },
+  ],
+
+  defaultColDef: {
+    flex: 1,
+    filter: true,
+    floatingFilter: true,
+    wrapText: true,
+    autoHeight: true,
+    editable: false,
+    enableRowGroup: true,
+    enablePivot: true,
+    enableValue: true,
+  },
+
+  sideBar: {
+    toolPanels: [
+      { id: 'columns', labelDefault: 'Columns', iconKey: 'columns', toolPanel: 'agColumnsToolPanel' },
+      { id: 'filters', labelDefault: 'Filters', iconKey: 'filter', toolPanel: 'agFiltersToolPanel' }
+    ],
+    defaultToolPanel: null
+  },
+
+  masterDetail: true,
+  groupDefaultExpanded: 0,
+
+  detailCellRendererParams: {
+    detailGridOptions: {
+      columnDefs: [
+        { field: "a2", headerName: "Jobno"},
+        // { field: "o_img", headerName: "Photo"},
+        {
+          headerName: 'Photo',
+          field: 'o_img',
+          filter: 'agTextColumnFilter',
+          floatingFilter: false,
+          editable: false,
+          flex: 1,
+          minWidth: 150,
+          cellRenderer: imageCellRenderer,
+          sortable: false,
+          filterParams: { suppressFilterButton: true } // optional, images may not need filtering UI
+        },
+        { field: "b2", headerName: "Top/Bottom"},
+        { field: "d2", headerName: "Process Des" },
+        { field: "c2", headerName: "Prod Qty" },
+        { field: "e2", headerName: "Minutes"}
+      ],
+      defaultColDef: { flex: 1,editable: false,},
+      groupDefaultExpanded: 0,
+      detailRowHeight: 240,
+    },
+
+    getDetailRowData(params) {
+      params.successCallback(params.data.children);
+    }
+  }
+};
+
+/* ----------------------------------------------------
+    LOAD API DATA
+---------------------------------------------------- */
+async function loadGridData() {
+  try {
+    const res = await fetch("http://app.herofashion.com/grid_api1ord/");
+    const apiData = await res.json();
+
+    const rowData = apiData.map(emp => ({
+      a1: emp.name,
+      img: emp.photo,
+      b1: emp.id,
+      e1: emp.dept,
+      c1: emp.dt,
+      d1: emp.pers,
+      f1: emp.m,
+      g1: emp.sv,
+      h1: emp.mins,
+
+      // children: Object.values(
+      //   emp.details.reduce((acc, d) => {
+      //     if (!acc[d.jobno]) {
+      //       acc[d.jobno] = {
+      //         a2: d.jobno,
+      //         o_img: d.mainimagepath,
+      //         b2: d.topbottom_des,
+      //         c2: d.prodqty,
+      //         d2: d.process_des,
+      //         e2: d.m,
+      //         children: []
+      //       };
+      //     }
+      //     return acc;
+      //   }, {})
+      // )
+
+      children: Object.values(
+        emp.details.reduce((acc, d) => {
+          const key = d.jobno + '|' + d.process_des;  // unique key including process_des
+
+          if (!acc[key]) {
+            acc[key] = {
+              a2: d.jobno,
+              o_img: d.mainimagepath,
+              b2: d.topbottom_des,
+              c2: d.prodqty,
+              d2: d.process_des,
+              e2: d.m,
+              children: []
+            };
+          }
+          return acc;
+        }, {})
+      )
+    }));
+
+    agGrid.createGrid(document.querySelector("#myGrid"), {
+      ...gridOptions,
+      rowData
+    });
+
+  } catch (error) {
+    console.error("API LOAD ERROR:", error);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadGridData);
+
+</script>
+
+</div>
+
+{% endblock %}

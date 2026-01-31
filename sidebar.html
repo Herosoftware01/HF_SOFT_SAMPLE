@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sidebar Toggle Example</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { darkMode: 'class' }
+</script>
+<style>
+  /* Smooth transition for transform */
+  #sidebar { transition: transform 0.3s ease; }
+</style>
+</head>
+<body class="bg-gray-100 dark:bg-neutral-800">
+
+<!-- Sidebar -->
+<div id="sidebar" class="fixed top-0 left-0 h-full w-64 bg-white dark:bg-neutral-800 border-r border-gray-200 dark:border-neutral-700 transform -translate-x-full lg:translate-x-0 z-50">
+  <div class="flex flex-col h-full">
+
+    <!-- Header -->
+    <header class="p-4 flex justify-between items-center">
+      <a href="#" class="font-bold text-xl dark:text-white">Brand</a>
+      <button id="closeSidebar" class="lg:hidden p-2 text-gray-600 dark:text-white">✖</button>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="flex-1 overflow-y-auto p-4">
+      <ul class="space-y-1">
+        <li><a href="#" class="block py-2 px-2.5 text-sm text-gray-800 rounded-lg hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-700">Dashboard</a></li>
+
+        <!-- Accordion Example -->
+        <li>
+          <button class="w-full text-left flex items-center justify-between py-2 px-2.5 text-sm text-gray-800 rounded-lg hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700 accordion-toggle">
+            Users <span>▼</span>
+          </button>
+          <ul class="pl-4 mt-1 hidden accordion-content">
+            <li><a href="#" class="block py-1 px-2 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-neutral-700">Sub Menu 1</a></li>
+            <li><a href="#" class="block py-1 px-2 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-neutral-700">Sub Menu 2</a></li>
+          </ul>
+        </li>
+
+        <li>
+          <button class="w-full text-left flex items-center justify-between py-2 px-2.5 text-sm text-gray-800 rounded-lg hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700 accordion-toggle">
+            Account <span>▼</span>
+          </button>
+          <ul class="pl-4 mt-1 hidden accordion-content">
+            <li><a href="#" class="block py-1 px-2 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-neutral-700">Link 1</a></li>
+            <li><a href="#" class="block py-1 px-2 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-neutral-700">Link 2</a></li>
+          </ul>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</div>
+
+<!-- Page Content -->
+<div class="lg:ml-64 p-4">
+  <!-- Toggle Button -->
+  <button id="toggleSidebar" class="p-2 bg-gray-200 dark:bg-neutral-700 rounded-md mb-4">☰ Toggle Sidebar</button>
+
+  <h1 class="text-2xl font-bold dark:text-white">Dashboard Content</h1>
+  <p class="mt-2 text-gray-700 dark:text-gray-300">Your main content goes here.</p>
+</div>
+
+<script>
+  const sidebar = document.getElementById('sidebar');
+  const toggleBtn = document.getElementById('toggleSidebar');
+  const closeBtn = document.getElementById('closeSidebar');
+
+  // Toggle sidebar open/close
+  toggleBtn.addEventListener('click', () => {
+    sidebar.classList.toggle('-translate-x-full');
+  });
+
+  // Close sidebar on small screens
+  closeBtn.addEventListener('click', () => {
+    sidebar.classList.add('-translate-x-full');
+  });
+
+  // Accordion toggle
+  const accordions = document.querySelectorAll('.accordion-toggle');
+  accordions.forEach(acc => {
+    acc.addEventListener('click', () => {
+      const content = acc.nextElementSibling;
+      content.classList.toggle('hidden');
+    });
+  });
+</script>
+
+</body>
+</html>

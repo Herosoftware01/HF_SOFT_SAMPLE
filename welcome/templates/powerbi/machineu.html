@@ -1,0 +1,114 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+<div class="bg-gray-100 h-screen">
+
+  <div class="flex h-full">
+    <!-- Center display area -->
+    <div class="flex-1 flex flex-col items-center justify-center bg-white shadow-md p-4">
+      <div class="text-center">
+        <h1 class="text-xl font-bold mb-4">Machine Image</h1>
+        <img id="mainImage" src="" alt="Selected" class="max-h-[70vh] max-w-full object-contain mx-auto">
+      </div>
+
+      <div class="text-center mt-4">
+        <h2 class="text-lg font-medium">ID: <span id="mainJobno"></span></h2>
+        <h2 class="text-lg font-medium">Color: <span id="mainclr"></span></h2>
+      </div>
+    </div>
+
+    <!-- Right side thumbnail list -->
+    <div class="w-64 bg-gray-200 p-4 overflow-y-auto">
+      <h2 class="text-xl font-bold mb-4">Machine</h2>
+
+      <div class="flex gap-6 text-blue-600 underline mb-4">
+        <a href="/hru/">HR</a>
+        <a href="/machineu/">Machine</a>
+        <a href="/youtube/">Order</a>
+      </div>
+
+      <!-- Filter input -->
+      <div class="mb-4">
+        <label class="block mb-2 font-medium">Filter by Jobno:</label>
+        <input type="text" id="jobnoFilter" class="w-full p-2 border border-gray-300 rounded" placeholder="Enter jobno to filter" />
+      </div>
+
+      <!-- Thumbnails -->
+      <div id="imageList" class="space-y-4">
+        {% for emp in datas %}
+        {% if emp.Image %}
+        <div class="flex items-center space-x-2 cursor-pointer hover:bg-gray-300 p-2 rounded" 
+             onclick="showImage('{{ emp.Image }}', '{{ emp.jobno }}', '{{ emp.clr }}', this)">
+          <img src="{{ emp.Image }}" alt="Thumbnail" class="w-16 h-12 object-cover rounded">
+          <div>
+            <p class="font-medium">ID: {{ emp.jobno }}</p>
+            <p class="font-medium">Color: {{ emp.clr }}</p>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const mainImage = document.getElementById('mainImage');
+    const mainJobno = document.getElementById('mainJobno');
+    const mainclr = document.getElementById('mainclr');
+    const jobnoFilter = document.getElementById('jobnoFilter');
+
+    // Show first image by default
+    const firstThumbnail = document.querySelector('#imageList div');
+    if (firstThumbnail) {
+      const img = firstThumbnail.querySelector('img').src;
+      const jobno = firstThumbnail.querySelector('p').textContent.replace('ID: ', '');
+      const clr = firstThumbnail.querySelectorAll('p')[1].textContent.replace('Color: ', '');
+      showImage(img, jobno, clr, firstThumbnail);
+    }
+
+    // Function to display clicked image, jobno, and color
+    function showImage(url, jobno, clr, element) {
+      mainImage.src = url;
+      mainJobno.textContent = jobno;
+      mainclr.textContent = clr;
+
+      // Remove highlight from all thumbnails
+      document.querySelectorAll('#imageList div').forEach(div => {
+        div.classList.remove('bg-gray-400');
+      });
+
+      // Highlight selected thumbnail
+      element.classList.add('bg-gray-400');
+    }
+
+    // Filter thumbnails dynamically
+    jobnoFilter.addEventListener('keyup', function() {
+      const filter = this.value.toLowerCase();
+      const thumbnails = document.querySelectorAll('#imageList div');
+      let firstVisible = null;
+
+      thumbnails.forEach(div => {
+        const jobno = div.querySelector('p').textContent.toLowerCase();
+        if (jobno.includes(filter)) {
+          div.style.display = '';
+          if (!firstVisible) firstVisible = div;
+        } else {
+          div.style.display = 'none';
+        }
+      });
+
+      // Show first visible image after filtering
+      if (firstVisible) {
+        const img = firstVisible.querySelector('img').src;
+        const jobno = firstVisible.querySelector('p').textContent.replace('ID: ', '');
+        const clr = firstVisible.querySelectorAll('p')[1].textContent.replace('Color: ', '');
+        showImage(img, jobno, clr, firstVisible);
+      } else {
+        mainImage.src = '';
+        mainJobno.textContent = '';
+        mainclr.textContent = '';
+      }
+    });
+  </script>
+</div>
+{% endblock %}

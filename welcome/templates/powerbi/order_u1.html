@@ -1,0 +1,230 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+    <title>AG Grid Enterprise - Order Panda</title>
+
+    <!-- ✅ AG Grid CSS -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css"
+    />
+
+    <!-- ✅ AG Grid Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.noStyle.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+      }
+      h2 {
+        text-align: center;
+      }
+      .ag-theme-alpine {
+        height: 90vh;
+        width: 100%;
+      }
+      img.grid-img {
+        width: 80px;
+        height: 80px;
+        object-fit: cover;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      }
+      .ag-floating-filter-input {
+    background-image: none !important;
+    padding-left: 4px !important; /* adjust padding if needed */
+  }
+  .ag-menu-list{
+        background-color: antiquewhite!important;
+  }
+  .ag-virtual-list-viewport{
+        background-color: antiquewhite!important;
+    }
+
+    .ag-floating-filter-input,
+.ag-input-wrapper input.ag-text-field-input {
+  display: flex;
+  align-items: center;
+  padding-left: 28px !important; /* space for the icon */
+  height: 30px !important;
+  line-height: 30px;
+}
+
+/* Adjust the wrapper to align icon & input vertically */
+.ag-wrapper.ag-input-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* Style the placeholder (optional, to make it look nicer) */
+.ag-input-field-input::placeholder {
+  color: #555;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+/* Make it responsive & visually neat */
+.ag-floating-filter {
+  background-color: #f9fafb;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);
+  margin-top: 2px;
+}
+    </style>
+ 
+
+  
+    <h2>🧾 Order Panda Data - AG Grid Enterprise</h2>
+    <div id="myGrid" class="ag-theme-alpine"></div>
+
+    <script>
+      // ✅ 1. License Key
+      agGrid.LicenseManager.setLicenseKey(
+        "[TRIAL]_this_{AG_Charts_and_AG_Grid}_Enterprise_key_{AG-104897}_is_granted_for_evaluation_only___Use_in_production_is_not_permitted___Please_report_misuse_to_legal@ag-grid.com___For_help_with_purchasing_a_production_key_please_contact_info@ag-grid.com___You_are_granted_a_{Single_Application}_Developer_License_for_one_application_only___All_Front-End_JavaScript_developers_working_on_the_application_would_need_to_be_licensed___This_key_will_deactivate_on_{30 November 2025}____[v3]_[0102]_MTc2NDQ2MDgwMDAwMA==a97c0b249a2f0bd2a1ed2c10804b61b5"
+      );
+
+      // ✅ 2. Column Definitions
+      const columnDefs = [
+        {
+          headerName: "Image",
+          field: "mainimagepath",
+          cellRenderer: (params) => {
+            return params.value
+              ? `<img src="${params.value}" class="grid-img" alt="image"/>`
+              : "";
+          },
+          width: 100,
+        },
+        { field: "jobno_oms", headerName: "Job No", sortable: true, filter: true },
+         {
+  headerName: "Buyer",
+  sortable: true,
+  filter: false,
+  cellRenderer: (params) => {
+    const buyer = params.data?.buyer || "";
+    const pono = params.data?.pono || "";
+    const jobno_oms = params.data?.jobno_oms || "";
+    const styleid = params.data?.styleid || "";
+    return `
+      <div>
+        <div>${buyer}</div>
+        <div style="color: gray; font-size: 12px;">${pono}</div>
+        <div style="color: gray; font-size: 12px;">${jobno_oms}</div>
+        <div style="color: gray; font-size: 12px;">${styleid}</div>
+      </div>
+    `;
+  },
+},
+        // { field: "finaldelvdate1", headerName: "finaldelvdate1", sortable: true, filter: true },
+         {
+      field: "final_year_delivery1",
+      headerName: "final_year_delivery1",
+      sortable: true,
+      sort: 'asc',
+      filter: "agDateColumnFilter",
+      valueFormatter: (params) => {
+        if (!params.value) return "";
+        const date = new Date(params.value);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${day}/${month}/${year}`;
+      },
+    },
+        { field: "pono", headerName: "PO No", sortable: true, filter: true },
+        { field: "company_name", headerName: "Company", sortable: true, filter: true },
+        { field: "year", headerName: "year", sortable: true, filter: true },
+        { field: "reference", headerName: "reference", sortable: true, filter: true },
+        { field: "buyer_sh", headerName: "buyer_sh", sortable: true, filter: true },
+        { field: "punit_sh", headerName: "punit_sh", sortable: true, filter: true },
+        { field: "insdatenew", headerName: "insdatenew", sortable: true, filter: true },
+        // { field: "buyer,pono", headerName: "Buyer", sortable: true, filter: true },
+       
+        { field: "merch", headerName: "Merch", sortable: true, filter: true },
+        {
+          field: "final_year_delivery1",
+          headerName: "Delivery Date",
+          sortable: true,
+          filter: "agDateColumnFilter",
+        },
+
+       
+        { field: "production_unit", headerName: "Unit", sortable: true, filter: true },
+        { field: "u46", headerName: "u46", sortable: true, filter: true },
+        { field: "u7", headerName: "u7", sortable: true, filter: true },
+        {
+          field: "order_follow_up",
+          headerName: "Order Follow Up",
+          sortable: true,
+          filter: true,
+        },
+        {
+          field: "quantity",
+          headerName: "Qty",
+          sortable: true,
+          filter: true,
+          aggFunc: "sum",
+        },
+      ];
+
+      const gridOptions = {
+  columnDefs: columnDefs,
+  pagination: true,
+  rowHeight: 100, 
+  paginationPageSize: 20,
+  rowGroupPanelShow: "always",  // show panel to drag columns
+  animateRows: true,
+  enableRangeSelection: true,
+  pivotMode: false,
+  sideBar: true,
+  defaultColDef: {
+    
+    resizable: true,
+    sortable: true,
+    filter: true,
+    flex: 1,
+    minWidth: 100,
+    enableRowGroup: true,   // ✅ allow columns to be grouped
+    enablePivot: true,      // optional: allow pivoting
+    enableValue: true,      // allow aggregation
+  },
+  autoGroupColumnDef: {
+    headerName: "Group",
+    minWidth: 200,
+    cellRendererParams: {
+      suppressCount: false,
+      checkbox: true,
+    },
+  },
+  groupDefaultExpanded: 0, // collapse groups by default
+};
+      // ✅ 4. Initialize Grid
+      const gridDiv = document.querySelector("#myGrid");
+      const gridApi = agGrid.createGrid(gridDiv, gridOptions); // returns grid instance
+
+      // ✅ 5. Fetch Data
+      async function fetchData() {
+        try {
+          const response = await fetch("https://app.herofashion.com/order_panda/");
+          const data = await response.json();
+          gridApi.setGridOption("rowData", data); // new v31+ API syntax
+          // OR for older AG Grid (<v31), use:
+          // gridApi.api.setRowData(data);
+        } catch (err) {
+          console.error("API fetch error:", err);
+        }
+      }
+
+      // ✅ 6. Load data once grid is ready
+      fetchData();
+    </script>
+
+{% endblock %}

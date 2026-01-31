@@ -1,0 +1,233 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+<!-- AG Grid CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css" />
+
+<style>
+/* ---------- Visuals ---------- */
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+
+#myGrid {
+    height: 700px;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 1200px;
+}
+
+/* highlighted search fragment */
+.search-highlight {
+    background-color: #facc15;
+    color: black;
+    font-weight: 700;
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+/* multi-line pretty cell like screenshot */
+.multi-line-cell {
+    text-align: left;
+    line-height: 1.1;
+    padding: 8px;
+    white-space: normal;
+    font-size: 13px;
+    border-right: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.multi-line-cell .row-strong {
+    font-weight: 700;
+    display: block;
+    margin-bottom: 4px;
+}
+
+.multi-line-cell .muted {
+    color: #374151;
+    opacity: 0.85;
+    font-size: 12px;
+}
+
+/* header title style like screenshot */
+.page-title {
+    background: #f8d7da;
+    padding: 8px 16px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 18px;
+    border-radius: 6px;
+    color: #111827;
+}
+
+/* rowCount style */
+#rowCount {
+    text-align: right;
+    margin-bottom: 8px;
+    color: #374151;
+    font-weight: 600;
+}
+
+/* keep scrollbars visible for wide grid */
+.ag-theme-alpine .ag-root-wrapper-body {
+    overflow-x: auto !important;
+}
+</style>
+
+<div class="bg-gray-100 p-6 w-full">
+    <div class="page-title">Accessory Plan Po In Plus Minus</div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+        <input type="text" id="globalFilter" placeholder="Search all columns..."
+            style="padding:8px; border:1px solid #d1d5db; border-radius:6px; width:320px;" />
+        <div id="rowCount"></div>
+    </div>
+
+    <div style="margin-top:12px;" class="overflow-auto">
+        <div id="myGrid" class="ag-theme-alpine shadow-lg rounded-lg"></div>
+    </div>
+</div>
+
+<!-- AG Grid JS -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Utility: safe access + formatting for numbers
+    const fmt = (val) => {
+        if (val === null || val === undefined || val === '') return '';
+        const n = Number(val);
+        if (!isNaN(n)) {
+            const hasFraction = (Math.round(n) !== n);
+            return hasFraction ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+                : n.toLocaleString();
+        }
+        return String(val);
+    };
+
+    // Highlight matched search text inside a value
+    const highlight = (value, filterText) => {
+        if (!filterText) return value ?? '';
+        if (value === null || value === undefined) return '';
+        const re = new RegExp(`(${filterText.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
+        return String(value).replace(re, '<span class="search-highlight">$1</span>');
+    };
+
+    // Multi-line pretty cell
+    const multiLineRenderer = (params) => {
+        const row = params.data || {};
+        const q = (document.getElementById('globalFilter')?.value || '').trim().toLowerCase();
+
+        const orderno = highlight(row.orderno, q);
+        const accessorygroup = highlight(row.accessorygroup, q);
+        const accessory = highlight(row.accessory, q);
+        const colour = highlight(row.colour, q);
+        const accessorysize = highlight(row.accessorysize, q);
+
+        const plan = fmt(row.plan);
+        const po = fmt(row.po);
+        const inward = fmt(row.inward);
+        const plus = fmt(row.plus);
+        const minus = fmt(row.minus);
+
+        return `
+            <div class="multi-line-cell">
+                <span class="row-strong">${orderno || ''}</span>
+                <div class="muted" style="margin-bottom:6px;">
+                    ${accessorygroup ? accessorygroup + '<br>' : ''}
+                    ${accessory ? accessory + (colour ? ' — ' + colour : '') + '<br>' : (colour ? colour + '<br>' : '')}
+                    ${accessorysize ? accessorysize + '<br>' : ''}
+                </div>
+                <div style="margin-top:4px;">
+                    <strong>Plan:</strong> ${plan || '0'} &nbsp; | &nbsp;
+                    <strong>PO:</strong> ${po || '0'} &nbsp; | &nbsp;
+                    <strong>InW:</strong> ${inward || '0'}
+                </div>
+                <div style="margin-top:6px;">
+                    <strong>Plus:</strong> ${plus || ''} &nbsp; | &nbsp;
+                    <strong>Minus:</strong> ${minus || ''}
+                </div>
+            </div>
+        `;
+    };
+
+    // Column Definitions
+    const columnDefs = [
+        { headerName: 'Accessory Summary', field: 'orderno', cellRenderer: multiLineRenderer, autoHeight: true, width: 420, suppressMenu: true },
+        { headerName: 'OrderNo', field: 'orderno', width: 120 },
+        { headerName: 'AccessoryGroup', field: 'accessorygroup', width: 180 },
+        { headerName: 'Accessory', field: 'accessory', width: 200 },
+        { headerName: 'Colour', field: 'colour', width: 160 },
+        { headerName: 'AccessorySize', field: 'accessorysize', width: 120 },
+        { headerName: 'Plan', field: 'plan', width: 120, filter: 'agNumberColumnFilter' },
+        { headerName: 'PO', field: 'po', width: 120, filter: 'agNumberColumnFilter' },
+        { headerName: 'InWard', field: 'inward', width: 120, filter: 'agNumberColumnFilter' },
+        { headerName: 'Plus', field: 'plus', width: 100, filter: 'agNumberColumnFilter' },
+        { headerName: 'Minus', field: 'minus', width: 100, filter: 'agNumberColumnFilter' },
+    ];
+
+    // Grid Options
+    const gridOptions = {
+        columnDefs,
+        defaultColDef: {
+            sortable: true,
+            filter: true,
+            floatingFilter: true,
+            resizable: true
+        },
+        rowSelection: 'multiple',
+        animateRows: true,
+        onFilterChanged: () => gridOptions.api.refreshCells({ force: true }),
+        onModelUpdated: updateRowCount,
+        onFirstDataRendered: () => updateRowCount()
+    };
+
+    const gridDiv = document.querySelector('#myGrid');
+    new agGrid.Grid(gridDiv, gridOptions);
+
+    // Row count display
+    function updateRowCount() {
+        if (!gridOptions.api) return;
+        const displayed = gridOptions.api.getDisplayedRowCount();
+        const total = gridOptions.api.getModel().getRowCount();
+        const el = document.getElementById('rowCount');
+        el.textContent = displayed === total ? `Total Rows: ${total}` : `Showing ${displayed} of ${total} rows`;
+    }
+
+    // Data handling
+    let lastData = [];
+
+    async function fetchData() {
+        try {
+            const res = await fetch('/accessory/');
+            if (!res.ok) throw new Error('Network response was not ok');
+            const newData = await res.json();
+
+            if (lastData.length === 0) {
+                gridOptions.api.setRowData(newData);
+            } else {
+                gridOptions.api.applyTransactionAsync({ update: newData });
+            }
+
+            lastData = newData;
+            updateRowCount();
+        } catch (err) {
+            console.error('Error fetching data:', err);
+        }
+    }
+
+    // Search bar (global filter)
+    document.getElementById('globalFilter').addEventListener('input', (e) => {
+        const v = e.target.value;
+        gridOptions.api.setQuickFilter(v);
+        gridOptions.api.refreshCells({ force: true });
+    });
+
+    // Initial + smooth refresh (no blink)
+    fetchData();
+    setInterval(fetchData, 2000);
+});
+</script>
+
+{% endblock %}

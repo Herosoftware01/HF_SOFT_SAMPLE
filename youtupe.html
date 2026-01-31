@@ -1,0 +1,228 @@
+
+<title>AG Grid Community - Order Panda</title>
+
+<!-- ✅ AG Grid Community CSS -->
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css"
+/>
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css"
+/>
+
+<!-- ✅ AG Grid Community Script -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.noStyle.js"></script>
+
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 20px;
+    background: #f6f7fb;
+  }
+  h2 {
+    text-align: center;
+    color: #333;
+    margin-bottom: 15px;
+  }
+  .ag-theme-alpine {
+    height: 90vh;
+    width: 100%;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+  img.grid-img {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  }
+
+  /* 🎨 Filter menu background & input style */
+  .ag-menu-list,
+  .ag-virtual-list-viewport {
+    background-color: #fff8f0 !important;
+  }
+  .ag-input-field-input::placeholder {
+    color: #777;
+    font-size: 13px;
+  }
+  .ag-floating-filter-button {
+    display: none !important; /* ❌ removes search icon */
+  }
+  .ag-floating-filter-input,
+  .ag-input-wrapper input.ag-text-field-input {
+    padding-left: 6px !important;
+    height: 30px !important;
+    border-radius: 6px;
+  }
+  .ag-floating-filter {
+    background-color: #fdfaf4;
+    border-radius: 6px;
+    margin-top: 2px;
+  }
+</style>
+
+<h2>🧾 Order Panda Data - AG Grid Community</h2>
+<div id="myGrid" class="ag-theme-alpine"></div>
+
+<script>
+  // Global variable to store dropdown options
+  let qualityControllerList = [];
+
+  // ✅ Fetch dropdown data
+  async function loadQualityControllers() {
+    try {
+      const res = await fetch("https://app.herofashion.com/get_quality_controllers/");
+      qualityControllerList = await res.json();
+      console.log("✅ Loaded Quality Controllers:", qualityControllerList.length);
+    } catch (err) {
+      console.error("❌ Failed to load quality controllers:", err);
+    }
+  }
+
+  // ✅ Column Definitions
+  const columnDefs = [
+    {
+      headerName: "Image",
+      field: "mainimagepath",
+      cellRenderer: (params) =>
+        params.value
+          ? `<img src="${params.value}" class="grid-img" alt="image"/>`
+          : "",
+      width: 100,
+    },
+    { field: "jobno_oms", headerName: "Job No", sortable: true, filter: true },
+    { field: "final_delivery_date", headerName: "Final Delivery", sortable: true, filter: true },
+    { field: "pono", headerName: "PO No", sortable: true, filter: true },
+    { field: "company_name", headerName: "Company", sortable: true, filter: true },
+    { field: "year", headerName: "Year", sortable: true, filter: true },
+    { field: "reference", headerName: "Reference", sortable: true, filter: true },
+    { field: "buyer_sh", headerName: "Buyer", sortable: true, filter: true },
+    { field: "punit_sh", headerName: "PUnit", sortable: true, filter: true },
+    { field: "insdatenew", headerName: "Inspection Date", sortable: true, filter: true },
+    {
+      field: "quality_controller",
+      headerName: "Quality Controller",
+      sortable: true,
+      filter: true,
+      editable: true,
+      cellEditor: "agSelectCellEditor",
+      cellEditorParams: () => ({
+        values: qualityControllerList,
+      }),
+    },
+    { field: "merch", headerName: "Merch", sortable: true, filter: true },
+    { field: "production_unit", headerName: "Unit", sortable: true, filter: true },
+    { field: "u46", headerName: "u46", sortable: true, filter: true },
+    { field: "u7", headerName: "u7", sortable: true, filter: true },
+    { field: "order_follow_up", headerName: "Order Follow Up", sortable: true, filter: true },
+    { field: "quantity", headerName: "Qty", sortable: true, filter: true },
+  ];
+
+  // ✅ Grid options (Community version)
+  const gridOptions = {
+    columnDefs,
+    pagination: true,
+    paginationPageSize: 20,
+    rowHeight: 100,
+    animateRows: true,
+    enableRangeSelection: true,
+    rowGroupPanelShow: "always", // Show drag panel for grouping
+    groupDisplayType: "groupRows",
+    autoGroupColumnDef: {
+      headerName: "Grouped",
+      minWidth: 220,
+      cellRendererParams: {
+        suppressCount: false,
+      },
+    },
+    defaultColDef: {
+      resizable: true,
+      sortable: true,
+      filter: true,
+      flex: 1,
+      editable: true,
+      enableRowGroup: true,
+    },
+    onCellValueChanged: async (event) => {
+      const { oldValue, newValue, colDef, data } = event;
+      if (oldValue === newValue) return;
+      const confirmUpdate = confirm(
+        `Update "${colDef.headerName}" from "${oldValue}" to "${newValue}"?`
+      );
+      if (!confirmUpdate) {
+        event.node.setDataValue(colDef.field, oldValue);
+        return;
+      }
+
+      try {
+        const updateData = {
+          id: data.jobno_oms,
+          field: colDef.field,
+          value: newValue,
+        };
+
+        const response = await fetch("https://app.herofashion.com/order_panda_update/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken"),
+          },
+          body: JSON.stringify(updateData),
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          alert("✅ Update successful!");
+        } else {
+          alert("❌ Update failed: " + (result.error || "Unknown error"));
+          event.node.setDataValue(colDef.field, oldValue);
+        }
+      } catch (err) {
+        alert("⚠️ Server error while updating.");
+        console.error(err);
+        event.node.setDataValue(colDef.field, oldValue);
+      }
+    },
+  };
+
+  // ✅ Helper for Django CSRF
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+      const cookies = document.cookie.split(";");
+      for (let cookie of cookies) {
+        cookie = cookie.trim();
+        if (cookie.substring(0, name.length + 1) === name + "=") {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  // ✅ Initialize Grid
+  const gridDiv = document.querySelector("#myGrid");
+  const gridApi = agGrid.createGrid(gridDiv, gridOptions);
+
+  // ✅ Fetch main data
+  async function fetchData() {
+    try {
+      const response = await fetch("https://app.herofashion.com/order_panda/");
+      const data = await response.json();
+      gridApi.setGridOption("rowData", data);
+    } catch (err) {
+      console.error("API fetch error:", err);
+    }
+  }
+
+  // ✅ Load data
+  (async function init() {
+    await loadQualityControllers();
+    await fetchData();
+  })();
+</script>

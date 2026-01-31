@@ -1,0 +1,323 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Bill Entry Aging Dashboard{% endblock %}
+
+{% block content %}
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+<style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow: hidden; }
+    .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .table-cell-selected { background-color: #e0e7ff !important; outline: 2px solid #4f46e5; outline-offset: -2px; color: #312e81; }
+    .table-navigable:focus { outline: none; }
+</style>
+
+<div class="flex flex-col h-screen overflow-hidden bg-slate-100">
+    <nav class="bg-white border-b border-slate-200 z-30 flex-none">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-600 p-2 rounded-lg">
+                        <i class="fa-solid fa-chart-pie text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 tracking-tight leading-none">Bill Aging Dashboard</h1>
+                        <p class="text-[10px] text-slate-500 font-medium uppercase tracking-wider mt-0.5">Bill Entry Analysis</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                     <a href="{% url 'attendance:home2' %}" class="text-slate-500 hover:text-indigo-600 font-medium text-sm transition-colors">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hidden lg:block bg-white border-b border-slate-200 shadow-sm z-20 flex-none">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <form id="filterForm" class="flex items-end gap-3 flex-wrap" onsubmit="event.preventDefault(); fetchData();">
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Bill Type</label>
+                    <select name="module" onchange="fetchData()" class="w-32 text-sm border-slate-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL">All Types</option>
+                        {% for item in module_datas %}<option value="{{ item }}">{{ item }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Incharge</label>
+                    <select name="employees" onchange="fetchData()" class="w-32 text-sm border-slate-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL">All Staff</option>
+                        {% for emp in employees %}<option value="{{ emp.name }}">{{ emp.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Supplier</label>
+                    <select name="supplier" onchange="fetchData()" class="w-40 text-sm border-slate-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL">All Suppliers</option>
+                        {% for s in suppliers %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Company</label>
+                    <select name="company" onchange="fetchData()" class="w-40 text-sm border-slate-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-slate-700 bg-slate-50">
+                        <option value="ALL">All Companies</option>
+                        {% for c in companies %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex gap-3">
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Bill Date</label>
+                        <div class="flex items-center gap-2 bg-slate-50 p-1 rounded-md border border-slate-300">
+                            <input type="date" name="from_date" onchange="fetchData()" class="border-0 bg-transparent text-xs font-medium text-slate-700 focus:ring-0 p-1 w-[105px]">
+                            <span class="text-slate-400 text-xs">to</span>
+                            <input type="date" name="to_date" onchange="fetchData()" class="border-0 bg-transparent text-xs font-medium text-slate-700 focus:ring-0 p-1 w-[105px]">
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Entry Date</label>
+                        <div class="flex items-center gap-2 bg-slate-50 p-1 rounded-md border border-slate-300">
+                            <input type="date" name="edate_from" onchange="fetchData()" class="border-0 bg-transparent text-xs font-medium text-slate-700 focus:ring-0 p-1 w-[105px]">
+                            <span class="text-slate-400 text-xs">to</span>
+                            <input type="date" name="edate_to" onchange="fetchData()" class="border-0 bg-transparent text-xs font-medium text-slate-700 focus:ring-0 p-1 w-[105px]">
+                        </div>
+                    </div>
+                </div>
+                <button type="button" onclick="resetFilters()" class="ml-auto text-sm text-red-500 hover:text-red-700 font-medium px-3 py-2">Reset</button>
+            </form>
+        </div>
+    </div>
+
+    <main class="flex-1 flex flex-col min-h-0 w-full max-w-8xl mx-auto px-4 sm:px-6 lg:px-8 py-4 overflow-y-auto custom-scrollbar">
+        
+        <div class="flex-none grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between relative overflow-hidden group">
+                <div class="relative z-10">
+                    <p class="text-sm font-medium text-slate-500">Total Records</p>
+                    <h3 class="text-3xl font-bold text-slate-800 mt-1" id="totalBillsCount">0</h3>
+                    <p class="text-xs text-indigo-500 mt-1 font-semibold">Active Bills</p>
+                </div>
+                <div class="w-12 h-12 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600">
+                    <i class="fa-solid fa-file-invoice-dollar text-xl"></i>
+                </div>
+            </div>
+            
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                    <p class="text-sm font-medium text-slate-500">Risk Assessment</p>
+                    <span class="text-[10px] font-medium bg-slate-100 px-2 py-0.5 rounded text-slate-500" id="currentDate"></span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-emerald-50 border border-emerald-100 p-2 rounded-lg cursor-pointer hover:bg-emerald-100 transition text-center" onclick="filterLocalData('normal')">
+                        <p class="text-lg font-bold text-emerald-700" id="normalCount">0</p>
+                        <p class="text-[9px] uppercase font-bold text-emerald-600 tracking-wider">Normal</p>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-100 p-2 rounded-lg cursor-pointer hover:bg-amber-100 transition text-center" onclick="filterLocalData('risk')">
+                        <p class="text-lg font-bold text-amber-700" id="riskCount">0</p>
+                        <p class="text-[9px] uppercase font-bold text-amber-600 tracking-wider">Risk</p>
+                    </div>
+                    <div class="bg-rose-50 border border-rose-100 p-2 rounded-lg cursor-pointer hover:bg-rose-100 transition text-center" onclick="filterLocalData('high_risk')">
+                        <p class="text-lg font-bold text-rose-700" id="highRiskCount">0</p>
+                        <p class="text-[9px] uppercase font-bold text-rose-600 tracking-wider">High Risk</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hidden lg:flex flex-col min-h-0 bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden mb-6">
+            <div class="flex-none px-6 py-3 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+                <h2 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Bill Aging Report Details</h2>
+                <button onclick="exportToExcel()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-sm">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-auto custom-scrollbar relative">
+                <table id="ageingTable" class="w-full text-left border-collapse border border-slate-300 table-navigable" tabindex="0">
+                    <thead class="bg-slate-50 sticky top-0 z-10 shadow-sm">
+                        <tr>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100 w-16">SL</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100">Bill Date</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100">Entry Date</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100 text-center">Aging</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100">Type</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100">Supplier</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100">Incharge</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100">Company</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100">Bill No</th>
+                            <th class="px-4 py-3 text-xs font-bold text-slate-600 uppercase border border-slate-300 bg-slate-100 text-right">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="bg-white">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="mobileContainer" class="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-4 pb-24">
+             </div>
+    </main>
+</div>
+
+<div id="filterModal" class="fixed inset-0 z-50 hidden">
+   <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onclick="toggleFilterModal()"></div>
+   <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl max-h-[90vh] p-6 pb-10">
+       <h2 class="text-lg font-bold mb-4">Filters</h2>
+       <p class="text-sm text-slate-500 mb-4">Please use desktop view for advanced filtering or implement mobile form binding here.</p>
+       <button onclick="toggleFilterModal()" class="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold">Close</button>
+   </div>
+</div>
+
+<script>
+    // Global store for fetched data to allow local filtering
+    let globalData = [];
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const today = new Date();
+        document.getElementById('currentDate').textContent = today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        fetchData(); // Initial Load
+    });
+
+    async function fetchData() {
+        const formData = new FormData(document.getElementById('filterForm'));
+        const params = new URLSearchParams(formData);
+
+        try {
+            // API CALL
+            const response = await fetch(`{% url 'attendance:bill' %}?${params.toString()}`);
+            const result = await response.json();
+            globalData = result.results || [];
+            
+            render(globalData);
+        } catch (error) {
+            console.error('Error fetching data:', error);
+        }
+    }
+
+    function render(data) {
+        renderStats(data);
+        renderTable(data);
+        renderMobile(data);
+    }
+
+    function renderStats(data) {
+        let normal = 0, risk = 0, high = 0;
+        data.forEach(d => {
+            const age = d.aging || 0;
+            if (age < 3) normal++;
+            else if (age === 3) risk++;
+            else high++;
+        });
+        document.getElementById('totalBillsCount').textContent = data.length;
+        document.getElementById('normalCount').textContent = normal;
+        document.getElementById('riskCount').textContent = risk;
+        document.getElementById('highRiskCount').textContent = high;
+    }
+
+    function filterLocalData(type) {
+        if (type === 'all') return render(globalData);
+        const filtered = globalData.filter(d => {
+            const age = d.aging || 0;
+            if (type === 'normal') return age < 3;
+            if (type === 'risk') return age === 3;
+            if (type === 'high_risk') return age > 3;
+        });
+        renderTable(filtered);
+        renderMobile(filtered);
+    }
+
+    // --- Helpers ---
+    const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-GB') : '-';
+    const fmtCurr = (a) => a ? '₹' + parseFloat(a).toLocaleString('en-IN') : '-';
+    
+    function getAgingBadge(days) {
+        if (!days && days !== 0) return `<span class="text-slate-400">-</span>`;
+        if (days < 3) return `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 w-16">${days} Days</span>`;
+        if (days === 3) return `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 w-16">${days} Days</span>`;
+        return `<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200 w-16">${days} Days</span>`;
+    }
+
+    function renderTable(data) {
+        const tbody = document.getElementById('tableBody');
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-500">No records found</td></tr>`;
+            return;
+        }
+        
+        tbody.innerHTML = data.map(item => `
+            <tr class="hover:bg-slate-50 transition-colors">
+                <td class="px-4 py-3 text-sm text-slate-500 font-mono border border-slate-300">${item.no}</td>
+                <td class="px-4 py-3 text-sm text-slate-600 border border-slate-300">${fmtDate(item.billdate)}</td>
+                <td class="px-4 py-3 text-sm text-slate-600 border border-slate-300">${fmtDate(item.edate)}</td>
+                <td class="px-4 py-3 border border-slate-300 text-center">${getAgingBadge(item.aging)}</td>
+                <td class="px-4 py-3 border border-slate-300"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">${item.module}</span></td>
+                <td class="px-4 py-3 text-sm text-slate-800 font-medium border border-slate-300">${item.supplier}</td>
+                <td class="px-4 py-3 text-sm text-slate-600 border border-slate-300">${item.employee}</td>
+                <td class="px-4 py-3 text-sm text-slate-600 font-mono border border-slate-300">${item.company}</td>
+                <td class="px-4 py-3 text-sm text-slate-600 font-mono border border-slate-300">${item.billno}</td>
+                <td class="px-4 py-3 text-sm font-bold text-slate-800 text-right font-mono border border-slate-300">${fmtCurr(item.amount)}</td>
+            </tr>
+        `).join('');
+    }
+
+    function renderMobile(data) {
+        const container = document.getElementById('mobileContainer');
+        if (data.length === 0) {
+            container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-500">No records found</div>`;
+            return;
+        }
+
+        container.innerHTML = data.map(item => {
+            const age = item.aging || 0;
+            let colorClass = age < 3 ? 'bg-emerald-500' : (age === 3 ? 'bg-amber-500' : 'bg-rose-500');
+            
+            return `
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 relative overflow-hidden transition-all active:scale-[0.99]">
+                <div class="absolute left-0 top-0 bottom-0 w-1.5 ${colorClass}"></div>
+                <div class="p-4 pl-5">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex-1 min-w-0 pr-2">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">#${item.no}</span>
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">${item.module}</span>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-800 leading-snug truncate pr-2">${item.supplier}</h3>
+                        </div>
+                        <div class="text-right">
+                            <span class="block text-lg font-bold text-slate-900 leading-none">${fmtCurr(item.amount)}</span>
+                            <span class="text-[10px] text-slate-400 font-medium">Amount</span>
+                        </div>
+                    </div>
+                    <div class="h-px bg-slate-100 w-full mb-3"></div>
+                    <div class="grid grid-cols-2 gap-y-3 gap-x-2 text-xs mb-3">
+                         <div><span class="text-slate-400 text-[10px] block uppercase font-semibold">Bill Number</span><span class="font-mono text-slate-700 font-medium truncate block">${item.billno}</span></div>
+                         <div><span class="text-slate-400 text-[10px] block uppercase font-semibold">Incharge</span><span class="text-slate-700 font-medium truncate block">${item.employee}</span></div>
+                         <div><span class="text-slate-400 text-[10px] block uppercase font-semibold">Bill Date</span><span class="text-slate-700 font-medium">${fmtDate(item.billdate)}</span></div>
+                         <div><span class="text-slate-400 text-[10px] block uppercase font-semibold">Entry Date</span><span class="text-slate-700 font-medium">${fmtDate(item.edate)}</span></div>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function resetFilters() {
+        document.getElementById('filterForm').reset();
+        fetchData();
+    }
+
+    function exportToExcel() {
+        const ws = XLSX.utils.json_to_sheet(globalData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Bills");
+        XLSX.writeFile(wb, "Aging_Report.xlsx");
+    }
+
+    function toggleFilterModal() { document.getElementById('filterModal').classList.toggle('hidden'); }
+</script>
+{% endblock %}

@@ -1,0 +1,343 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+<!-- AG Grid CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css" />
+<style>
+.ag-theme-alpine .ag-cell[col-id="img_fpath"] {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 0 !important;
+}
+
+/* Cell focused (selected cell) */
+.ag-cell-focus {
+    outline: none !important; /* remove default focus ring */
+    /* Let cellStyle handle the background, but add an outline to show focus */
+    outline: 2px solid #fbbf24 !important; 
+    outline-offset: -2px;
+}
+
+/* Highlight only matched text inside cell */
+.search-highlight {
+    background-color: rgba(255, 255, 0, 0.5); /* Semi-transparent yellow for highlighting */
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+#myGrid {
+    height: 700px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Custom scrollbar styling for the grid's internal body */
+.ag-theme-alpine .ag-root-wrapper-body {
+    overflow-x: auto !important;
+}
+
+.ag-theme-alpine .ag-root-wrapper-body::-webkit-scrollbar {
+    height: 8px;
+}
+.ag-theme-alpine .ag-root-wrapper-body::-webkit-scrollbar-thumb {
+    background: #cbd5e1; /* Tailwind slate-300 */
+    border-radius: 4px;
+}
+
+.multi-line-cell.no-gap {
+    text-align: center!important;
+    line-height: 0.8;
+    margin: 0;
+    padding: 10px;
+    margin-top: 6px;
+}
+
+.multi-line-cell.no-gap strong,
+.multi-line-cell.no-gap span {
+    display: block;
+    margin: 0;
+    padding: 0;
+}
+</style>
+
+<div class="bg-gray-100 p-6 w-full"> 
+    <h1 class="text-2xl font-semibold mb-4 text-end">T Buyer Table</h1>
+    <!-- Global filter input -->
+    <input type="text" id="globalFilter" placeholder="Search all columns..." class="mb-4 p-2 border border-gray-300 rounded w-full max-w-md" />
+
+    <div id="rowCount" class="py-2 text-gray-700 font-semibold text-end"></div>
+    
+    <!-- This div manages overflow for the grid -->
+    <div class="overflow-auto w-full max-w-full"> 
+        <div id="myGrid" class="ag-theme-alpine shadow-lg rounded-lg" style="min-width: 1800px;"></div> 
+    </div>
+</div>
+
+<!-- AG Grid JS -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const existingDataMap = new Map();
+    const gridDiv = document.querySelector('#myGrid');
+
+    // Utility: Highlight matching text
+    const highlightMatch = (value, filterText) => {
+        if (!filterText) return value;
+        const regex = new RegExp(`(${filterText})`, 'gi');
+        return String(value).replace(regex, '<span class="search-highlight">$1</span>');
+    };
+
+    // Custom cell renderer
+    const createRenderer = (field) => {
+        return (params) => {
+            const globalText = document.getElementById('globalFilter').value.toLowerCase();
+            const colFilterModel = params.api.getFilterModel()[field];
+            let matchText = '';
+
+            if (colFilterModel && colFilterModel.filter) {
+                matchText = colFilterModel.filter.toLowerCase();
+            } else if (globalText) {
+                matchText = globalText;
+            }
+            return matchText ? highlightMatch(params.value, matchText) : params.value;
+        };
+    };
+
+    function imageCellRenderer(params) {
+        if (!params.value) return '';
+        return `<img src="${params.value}" alt="image" style="width: 140px; height: 140px; object-fit: contain;" class="justify-center"/>`;
+    }
+
+    // =================================================================================
+    // NEW HELPER FUNCTION START
+    // This function determines if the text should be black or white based on the background color.
+    // =================================================================================
+    function getContrastColor(hex) {
+        if (!hex) return '#000000'; // Default to black if no color
+        
+        // Remove '#' if present
+        if (hex.indexOf('#') === 0) {
+            hex = hex.slice(1);
+        }
+
+        // Convert 3-digit hex to 6-digit
+        if (hex.length === 3) {
+            hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+        }
+
+        if (hex.length !== 6) {
+            return '#000000'; // Return black for invalid hex
+        }
+
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+
+        // Standard formula to calculate luminance
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+        return luminance > 0.5 ? '#000000' : '#FFFFFF'; // Return black for light backgrounds, white for dark
+    }
+    // =================================================================================
+    // NEW HELPER FUNCTION END
+    // =================================================================================
+
+    // Column Definitions with cellRenderer
+    const columnDefs = [
+               { 
+            headerName: 'orderno',
+            field: 'orderno', 
+            cellRenderer: createRenderer('orderno'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 180 
+        },
+        {
+            headerName: 'Image',
+            field: 'img_fpath',
+            filter: 'agTextColumnFilter',
+            floatingFilter: true,
+            width: 160,
+            cellRenderer: imageCellRenderer,
+            sortable: false,
+            filterParams: { suppressFilterButton: true }
+        },
+          { 
+            headerName: 'supplier', 
+            field: 'supplier', 
+            cellRenderer: createRenderer('supplier'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 250 
+        },
+        { 
+            headerName: 'fabty', 
+            field: 'fabty', 
+            cellRenderer: createRenderer('fabty'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            cellStyle: { 'white-space': 'normal', 'word-wrap': 'break-word', 'line-height': '1.2' }, 
+            width: 250 
+        },
+        { 
+            headerName: 'fabric', 
+            field: 'fabric', 
+            cellRenderer: createRenderer('fabric'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 150 
+        },
+        { 
+            headerName: 'prs', 
+            field: 'prs', 
+            cellRenderer: createRenderer('prs'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 120 
+        },
+        // =================================================================================
+        // MODIFIED 'hex' COLUMN DEFINITION START
+        // =================================================================================
+        { 
+            headerName: 'hex', 
+            field: 'hex', 
+            cellRenderer: createRenderer('hex'), // Keep renderer for search highlighting
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 180,
+            // Add cellStyle to set the background color from the hex value
+            cellStyle: params => {
+                const hexColor = params.value;
+                // Basic validation to ensure it's a valid color code
+                if (hexColor && /^#[0-9A-F]{6}$/i.test(hexColor)) {
+                    return {
+                        backgroundColor: hexColor,
+                        color: getContrastColor(hexColor), // Set readable text color
+                        fontWeight: 'bold'
+                    };
+                }
+                // Return null to use the default grid styles if the hex is invalid
+                return null;
+            }
+        },
+        // =================================================================================
+        // MODIFIED 'hex' COLUMN DEFINITION END
+        // =================================================================================
+        { 
+            headerName: 'dia', 
+            field: 'dia', 
+            cellRenderer: createRenderer('dia'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 170 
+        },
+         { 
+            headerName: 'kg', 
+            field: 'kg', 
+            cellRenderer: createRenderer('kg'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 280 
+        },
+             { 
+            headerName: 'rate_weight', 
+            field: 'rate_weight', 
+            cellRenderer: createRenderer('rate_weight'), 
+            filter: 'agTextColumnFilter', 
+            floatingFilter: true, 
+            width: 280 
+        },
+        
+    ]; 
+
+    // This function updates the text to show the currently visible rows.
+    function updateRowCount() {
+        if (gridOptions.api) {
+            const displayedCount = gridOptions.api.getDisplayedRowCount();
+            document.getElementById('rowCount').textContent = `Total Rows: ${displayedCount}`;
+        }
+    }
+
+    const gridOptions = {
+        columnDefs,
+        defaultColDef: {
+            sortable: true,
+            filter: true,
+            floatingFilter: true,
+            resizable: true,
+        },
+        rowSelection: 'multiple',
+        animateRows: true,
+        getRowId: params => params.data.jobno_oms,
+        rowData: [],
+        onFilterChanged: () => {
+            gridOptions.api.refreshCells({ force: true });
+        },
+        onModelUpdated: () => {
+            updateRowCount();
+        },
+        onFirstDataRendered: (params) => {
+            params.api.sizeColumnsToFit();
+        }
+    };
+
+    new agGrid.Grid(gridDiv, gridOptions);
+
+    let isFirstLoad = true;
+    async function fetchData() {
+        try {
+            const response = await fetch('/Fabyarn/');
+            const newData = await response.json();
+
+            const inserts = [];
+            const updates = [];
+
+            for (const row of newData) {
+                const oldRow = existingDataMap.get(row.orderno);
+                const newString = JSON.stringify(row);
+
+                if (!oldRow) {
+                    inserts.push(row);
+                } else if (JSON.stringify(oldRow) !== newString) {
+                    updates.push(row);
+                }
+                existingDataMap.set(row.orderno, row);
+            }
+
+            if (inserts.length || updates.length) {
+                gridOptions.api.applyTransaction({ add: inserts, update: updates });
+                gridOptions.api.refreshCells({ force: true });
+            }
+        } catch (error) {
+            console.error('Error fetching buyers:', error);
+        }
+    }
+
+    function highlightRenderer(params) {
+        const globalText = document.getElementById('globalFilter')?.value?.toLowerCase() || '';
+        const colFilterModel = params.api.getFilterModel()[params.colDef.field];
+        let matchText = '';
+        if (colFilterModel && colFilterModel.filter) {
+            matchText = colFilterModel.filter.toLowerCase();
+        } else if (globalText) {
+            matchText = globalText;
+        }
+        if (!matchText || !params.value) return params.value;
+        const regex = new RegExp(`(${matchText})`, 'gi');
+        return String(params.value).replace(regex, '<span class="search-highlight">$1</span>');
+    }
+
+    // Global filter input
+    document.querySelector('#globalFilter').addEventListener('input', e => {
+        gridOptions.api.setQuickFilter(e.target.value);
+        gridOptions.api.refreshCells({ force: true });
+    });
+
+    fetchData();
+    setInterval(fetchData, 2000);
+});
+</script>
+{% endblock %}

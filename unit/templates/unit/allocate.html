@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ unitname }} Records</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<style>
+  .blurred {
+    filter: blur(6px);
+    pointer-events: auto; /* allow click while blurred */
+  }
+</style>
+
+<!-- <body class="bg-gradient-to-br from-indigo-100 via-purple-100 to-pink-100 min-h-screen sm:p-0 md:p-6"> -->
+<body class="min-h-screen bg-cover bg-center w-full" style="background-image: url('{% static 'images/blue.jpg' %}');">
+
+    <div class="text-center mb-10 px-4">
+
+    <!-- Title -->
+    <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-wide">
+        {{ unitname }} Records
+    </h1>
+
+    <h1 class="text-3xl md:text-4xl font-extrabold text-white tracking-wide hidden">
+        {{ unitid }}
+    </h1>
+   
+
+    <!-- Count -->
+    <p class="text-gray-700 text-lg mt-2 font-semibold text-white">
+        Total Records:
+        <span class="text-pink-600 font-bold">{{ count }}</span>
+    </p>
+
+    <!-- Scan Button + Input Section -->
+    <div class="mt-8 flex flex-col md:flex-row items-center justify-center gap-6">
+
+        <!-- QR Scan Button -->
+        <button onclick="openScanner()"
+            class="w-full md:w-auto px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 
+                   text-white font-bold rounded-xl shadow-lg hover:scale-105 hover:shadow-xl transition">
+            📷 Scan QR
+        </button>
+
+        <!-- Barcode / QR Input -->
+        <input id="scanInput"
+            type="text"
+            placeholder="Scan Bundle No here..."
+            class="w-full md:w-80 px-4 py-3 border-2 border-indigo-400 rounded-xl shadow 
+                   focus:ring-4 focus:ring-indigo-300 focus:outline-none text-lg text-gray-700"
+            autofocus>
+    </div>
+</div>
+
+<div id="qrOverlay" 
+     class="hidden absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center text-white text-lg font-bold cursor-pointer z-50">
+    Click to scan next bundle
+</div>
+
+<div id="notification" 
+     class="fixed top-5 right-5 hidden bg-green-500 text-white shadow-lg rounded-xl px-6 py-4 font-semibold z-50 transform transition-transform duration-500"
+></div>
+
+<!-- QR Scanner Modal -->
+<div id="qrModal"
+    class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    
+
+
+    <div class="bg-white p-6 rounded-2xl shadow-2xl w-full max-w-md text-center">
+
+        <h2 class="text-xl font-bold mb-3 text-indigo-700">Scan Job No QR</h2>
+        <p id="scannerMsg" class="mt-3 font-bold text-indigo-600"></p>
+
+        <video id="qrVideo" class="w-full rounded-lg border-2 border-indigo-400"></video>
+
+        <button onclick="closeScanner()"
+            class="mt-4 bg-red-500 text-white w-full py-2 font-bold rounded-lg hover:bg-red-600 transition">
+            Close
+        </button>
+    </div>
+</div>
+
+
+
+<!-- Pending DC Modal -->
+<div id="pendingDcModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+  <div class="bg-white rounded-xl shadow-lg p-6 max-w-sm w-full text-center">
+    <h3 class="text-xl font-bold mb-4">Pending DC Counts</h3>
+    <ul id="pendingDcList" class="text-gray-700 text-lg mb-6">
+      <!-- DC counts will be inserted here by JS -->
+    </ul>
+    <button onclick="closePendingDcModal()" 
+            class="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition">
+      Close
+    </button>
+  </div>
+</div>
+
+
+<form method="get" class="mb-4 flex justify-center gap-2">
+    <input type="text" name="mbundid" value="{{ mbundid_filter }}"
+        placeholder="Enter mbundid"
+        class="px-4 py-2 border rounded-lg shadow focus:outline-none focus:ring-2 focus:ring-indigo-400">
+    <button type="submit"
+        class="px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition">
+        Filter
+    </button>
+</form>
+
+<div class="sm:bg-none md:bg-white/80 shadow-2xl rounded-2xl sm:p-0 md:p-6 max-w-7xl mx-auto">
+    <div class="flex flex-col md:flex-row md:justify-between items-center gap-4">
+
+    <p class="text-gray-700 text-lg font-semibold">
+        Total DC :
+        <span class="text-pink-600 font-bold">{{ total_dc }}</span>
+    </p>
+
+    <button id="pendingDcBtn" type="button"
+        class="px-6 py-3 bg-gradient-to-r from-purple-500 via-pink-500 to-red-500
+               text-white font-bold rounded-xl shadow-lg hover:scale-105 
+               hover:shadow-2xl transition transform duration-300
+               focus:outline-none focus:ring-4 focus:ring-purple-300">
+        Pending DC
+    </button>
+
+    <p class="text-gray-700 text-lg font-semibold">
+        Total Master Bundle :
+        <span class="text-pink-600 font-bold">{{ count }}</span>
+    </p>
+
+</div>
+    <div class="overflow-x-auto border border-gray-200 rounded-xl shadow-lg max-h-[500px]">
+        <table class="min-w-full table-auto border-collapse">
+            <thead class="bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white sticky top-0 z-10">
+                <tr>
+                    <th class="px-6 py-3 text-left text-sm font-bold">Date</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">DC</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">unitid</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">Job No</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">mbundid</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">TBID</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">Bundles</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">Pcs</th>
+                    <th class="px-6 py-3 text-left text-sm font-bold">Remarks</th>
+                </tr>
+            </thead>
+
+            <tbody class="divide-y divide-gray-200 overflow-y-auto max-h-[400px]">
+                {% for d in records %}
+                <tr class="hover:bg-indigo-50 transition duration-200">
+                    <td class="px-6 py-3 text-sm text-gray-800">{{ d.dt|date:"d/m/Y" }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-800">{{ d.id }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-800">{{ d.unitid }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-800">{{ d.jobno }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-800">{{ d.mbundid }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-800">{{ d.tbid }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-800 font-semibold text-purple-700">{{ d.totbdl }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-800 font-semibold text-pink-700">{{ d.totpcs }}</td>
+                    <td class="px-6 py-3 text-sm text-gray-600 italic">{{ d.del_remarks }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+    <!-- BACK BUTTON -->
+    <div class="text-center mt-8">
+        <a href="/" 
+           class="px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:scale-105 hover:shadow-xl transition">
+           ← Back to Dashboard
+        </a>
+    </div>
+
+</body>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+
+<script>
+
+let video = null;
+let stream = null;
+let isProcessing = false; // to prevent double-scan processing
+
+function openScanner() {
+    document.getElementById("qrModal").classList.remove("hidden");
+
+    video = document.getElementById("qrVideo");
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+        .then((cameraStream) => {
+            stream = cameraStream;
+            video.srcObject = cameraStream;
+            video.play();
+            scanQR();
+        });
+}
+
+function closeScanner() {
+    document.getElementById("qrModal").classList.add("hidden");
+    
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+    }
+    
+    location.reload(); 
+                        
+                  
+}
+
+function scanQR() {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const overlay = document.getElementById("qrOverlay");
+
+    function tick() {
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const qr = jsQR(imageData.data, canvas.width, canvas.height);
+
+            if (qr && !isProcessing) {
+                isProcessing = true; // lock processing until done
+                
+
+                const mbundid = qr.data;
+                const unitid = document.querySelector('h1.hidden').innerText;
+                video.classList.add("blurred");
+                
+                showScannerMessage("Processing bundle " + mbundid + "...", "info");
+
+                fetch("/unit/approve-bundle/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "X-CSRFToken": getCookie('csrftoken')
+                    },
+                    body: `mbundid=${mbundid}&unitid=${unitid}`
+                })
+                .then(res => res.json())
+                .then(data => {
+
+                    // const type = data.status === "success" ? "success" : "error";
+                    let type = "info";
+
+                    if (data.status === "success") type = "success";
+                    else if (data.status === "error") type = "error";
+                    else if (data.status === "warning") type = "warning";
+                    showScannerMessage(data.message, type);
+
+                    // Show message over video
+                    const msgBox = document.getElementById("scannerMsg");
+                    msgBox.innerText = data.message + "\n\nClick video to scan next";
+
+                  
+                    // Click video to remove blur and resume scanning
+                    video.onclick = () => {
+                        video.classList.remove("blurred");
+                        msgBox.innerText = "";
+                        video.onclick = null;
+                        isProcessing = false; // ready for next scan
+                    };
+
+                
+                })
+                .catch(err => {
+                    showScannerMessage("Error approving bundle", "error");
+                    const msgBox = document.getElementById("scannerMsg");
+                    msgBox.innerText = "Error approving bundle\n\nClick video to try next";
+
+                    video.onclick = () => {
+                        video.classList.remove("blurred");
+                        msgBox.innerText = "";
+                        video.onclick = null;
+                        isProcessing = false;
+                    };
+                });
+            }
+        }
+        requestAnimationFrame(tick);
+    }
+    tick();
+}
+
+
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            // Does this cookie string begin with the name we want?
+            if (cookie.startsWith(name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+
+const scanInput = document.getElementById("scanInput");
+scanInput.addEventListener("keydown", function(e) {
+    if(e.key === "Enter") {
+        e.preventDefault();
+        const bundleNo = scanInput.value.trim();
+        if(bundleNo) {
+            approveBundle(bundleNo);  // call same function
+            scanInput.value = "";
+        }
+    }
+});
+
+
+function approveBundle(bundleNo) {
+    const unitid = "{{ unitid }}";  // current page unitid
+    fetch("/unit/approve-bundle/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-CSRFToken": getCookie('csrftoken')
+        },
+        body: `mbundid=${bundleNo}&unitid=${unitid}`
+    })
+    .then(res => res.json())
+    .then(data => {
+       
+        // const type = data.status === "success" ? "success" : "error";
+        let type = "info";
+
+        if (data.status === "success") type = "success";
+        else if (data.status === "error") type = "error";
+        else if (data.status === "warning") type = "warning";
+
+        showNotification(data.message, type);
+
+        if(data.status === "success"){
+            location.reload(); 
+        }
+    })
+    .catch(err => showNotification("Error approving bundle", "error"));
+    
+}
+
+function showNotification(message, type="success") {
+    const notif = document.getElementById("notification");
+    notif.innerText = message;
+
+    notif.classList.remove("bg-red-500", "bg-green-500", "bg-orange-500");
+
+    if (type === "success") notif.classList.add("bg-green-500");
+    if (type === "error") notif.classList.add("bg-red-500");
+    if (type === "warning") notif.classList.add("bg-orange-200");
+
+    notif.classList.remove("hidden");
+
+    setTimeout(() => {
+        notif.classList.add("hidden");
+    }, 3000);
+}
+
+function showScannerMessage(message, type) {
+    const msgBox = document.getElementById("scannerMsg");
+
+    msgBox.innerText = message;
+
+    msgBox.classList.remove("text-green-600", "text-red-600", "text-indigo-600", "text-orange-500");
+
+    if (type === "success") msgBox.classList.add("text-green-600");      // green
+    if (type === "error") msgBox.classList.add("text-red-600");          // red
+    if (type === "warning") msgBox.classList.add("text-orange-500");     // orange
+    if (type === "info") msgBox.classList.add("text-indigo-600");
+
+    msgBox.style.cursor = "pointer";
+    msgBox.onclick = () => {
+        msgBox.innerText = "";
+        msgBox.style.cursor = "default";
+        isProcessing = false;  // unlock for next scan
+    };
+
+}
+
+
+// Get modal element and list container
+const pendingDcModal = document.getElementById("pendingDcModal");
+const pendingDcList = document.getElementById("pendingDcList");
+
+const dcCountsData = {{ dc_counts|safe }};
+
+function showPendingDcModal() {
+  pendingDcList.innerHTML = "";
+
+dcCountsData.forEach(dcTuple => {
+    const [dc, count] = Array.isArray(dcTuple) ? dcTuple : [dcTuple[0], dcTuple[1]];
+    const li = document.createElement("li");
+    li.textContent = `${dc} - ${count}`;
+    pendingDcList.appendChild(li);
+});
+
+
+  pendingDcModal.classList.remove("hidden");
+}
+
+// Close modal function
+function closePendingDcModal() {
+  pendingDcModal.classList.add("hidden");
+}
+
+document.getElementById("pendingDcBtn").addEventListener("click", showPendingDcModal);
+
+
+</script>
+
+</html>

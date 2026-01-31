@@ -1,0 +1,64 @@
+31-12-2025 10:42:00.25 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+31-12-2025 10:42:21.73 TASK_ENDED 
+01-01-2026 10:42:00.26 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+01-01-2026 10:42:05.15 TASK_ENDED 
+02-01-2026 10:42:00.26 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+02-01-2026 10:42:04.90 TASK_ENDED 
+03-01-2026 10:42:00.28 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+03-01-2026 10:42:04.42 TASK_ENDED 
+04-01-2026 10:42:01.10 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+04-01-2026 10:42:37.01 TASK_ENDED 
+05-01-2026 10:42:00.27 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+05-01-2026 10:42:04.62 TASK_ENDED 
+06-01-2026 10:42:00.94 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+06-01-2026 10:42:05.29 TASK_ENDED 
+07-01-2026 10:42:00.83 TASK_STARTED 
+Update Timer POST Hit
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory 'D:\app.herofashion\static' in the STATICFILES_DIRS setting does not exist.
+Resignation mail sent successfully
+07-01-2026 10:42:05.58 TASK_ENDED 

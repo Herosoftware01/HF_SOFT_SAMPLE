@@ -1,0 +1,402 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}MD Approval Dashboard{% endblock %}
+
+{% block content %}
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+<style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; overflow: hidden; }
+
+    /* Flex Table Container */
+    .table-container {
+        height: 65vh; 
+        display: flex; 
+        flex-direction: column;
+        background: white; 
+        border: 1px solid #cbd5e1; 
+        border-radius: 0.75rem; 
+        overflow: hidden;
+    }
+    
+    .table-scroll { 
+        display: flex; 
+        flex-direction: column; 
+        flex: 1; 
+        width: 100%; 
+        min-height: 0;
+    }
+
+    /* Fixed Header and Footer */
+    .table-scroll thead { flex: 0 0 auto; width: 100%; padding-right: 6px; background-color: #f8fafc; border-bottom: 1px solid #94a3b8; }
+    .table-scroll tfoot { 
+        flex: 0 0 auto; 
+        width: 100%; 
+        padding-right: 6px; 
+        background-color: #f1f5f9; 
+        border-top: 2px solid #cbd5e1; 
+        font-weight: bold;
+    }
+
+    /* Scrollable Body */
+    .table-scroll tbody { flex: 1 1 auto; display: block; width: 100%; overflow-y: overlay; }
+    .table-scroll tr { display: flex; width: 100%; border-bottom: 1px solid #e2e8f0; }
+    .table-scroll th, .table-scroll td {
+        display: flex; align-items: center; padding: 0.5rem 0.75rem;
+        text-align: left; word-break: break-word; height: 100%;
+    }
+    .table-scroll tbody::-webkit-scrollbar { width: 6px; }
+    .table-scroll tbody::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    /* Loading UI */
+    .loading-overlay {
+        position: absolute; inset: 0; background: rgba(255,255,255,0.7);
+        display: none; justify-content: center; align-items: center; z-index: 50;
+    }
+    .loading-overlay.active { display: flex; }
+    .spinner { width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top-color: #4f46e5; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Print Configuration */
+    @media print {
+        nav, .no-print, button, #filterForm { display: none !important; }
+        body, html, .table-container, .table-scroll, main {
+            height: auto !important; overflow: visible !important; display: block !important;
+            background-color: white !important; width: 100% !important;
+        }
+        .table-container { border: none !important; }
+        thead { border-bottom: 2px solid black !important; padding-right: 0 !important; }
+        tfoot { border-top: 2px solid black !important; display: block !important; }
+        th, td { display: table-cell !important; border: 1px solid #ccc !important; padding: 5px !important; font-size: 10px !important; }
+        
+        /* Hide non-essential columns for print */
+        th:nth-child(2), td:nth-child(2), th:nth-child(3), td:nth-child(3),
+        th:nth-child(4), td:nth-child(4), th:nth-child(6), td:nth-child(6),
+        th:nth-child(8), td:nth-child(8), th:nth-child(9), td:nth-child(9),
+        th:nth-child(10), td:nth-child(10) { display: none !important; }
+
+        th:nth-child(1), td:nth-child(1) { width: 5% !important; }
+        th:nth-child(5), td:nth-child(5) { width: 45% !important; }
+        th:nth-child(7), td:nth-child(7) { width: 30% !important; }
+        th:nth-child(11), td:nth-child(11) { width: 20% !important; text-align: right; }
+    }
+</style>
+
+<div class="flex flex-col h-screen overflow-hidden bg-slate-100">
+    <nav class="bg-white border-b border-slate-200 z-30 flex-none no-print">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-600 p-2 rounded-lg">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-800 tracking-tight">MD Approval</h1>
+                        <p class="text-xs text-slate-500 font-medium">Financial Overview & Status</p>
+                    </div>
+                </div>
+                <div class="hidden lg:flex items-center gap-3">
+                     <a href="{% url 'attendance:home2' %}" class="text-slate-500 hover:text-indigo-600 font-medium text-sm transition-colors">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> Back to Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="hidden lg:block bg-white border-b border-slate-200 shadow-sm z-20 flex-none no-print">
+        <div class="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex items-end gap-3 flex-wrap">
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Bill Type</label>
+                    <select id="filter_module" onchange="fetchData(1)" class="w-32 text-sm border-slate-300 rounded-md focus:ring-indigo-500 bg-slate-50">
+                        <option value="ALL">All Types</option>
+                        {% for item in module_data %}<option value="{{ item }}">{{ item }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Supplier</label>
+                    <select id="filter_supplier" onchange="fetchData(1)" class="w-40 text-sm border-slate-300 rounded-md focus:ring-indigo-500 bg-slate-50">
+                        <option value="ALL">All Suppliers</option>
+                        {% for s in suppliers %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Incharge</label>
+                    <select id="filter_incharge" onchange="fetchData(1)" class="w-32 text-sm border-slate-300 rounded-md focus:ring-indigo-500 bg-slate-50">
+                        <option value="ALL">All Staff</option>
+                        {% for emp in employees %}<option value="{{ emp.name }}">{{ emp.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">MD Approval</label>
+                    <select id="filter_md" onchange="fetchData(1)" class="w-28 text-sm border-slate-300 rounded-md focus:ring-indigo-500 bg-slate-50">
+                        <option value="">All Status</option>
+                        <option value="Yes">Approved</option>
+                        <option value="No">Not Approved</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-50 p-1 rounded-md border border-slate-300">
+                    <input type="date" id="from_date" onchange="fetchData(1)" class="border-0 bg-transparent text-xs font-medium text-slate-700 p-1 w-[105px]">
+                    <span class="text-slate-400 text-xs">to</span>
+                    <input type="date" id="to_date" onchange="fetchData(1)" class="border-0 bg-transparent text-xs font-medium text-slate-700 p-1 w-[105px]">
+                </div>
+                <button onclick="resetFilters()" class="ml-auto text-sm text-red-500 hover:text-red-700 font-medium px-3 py-2">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="flex-1 flex flex-col min-h-0 w-full max-w-8xl mx-auto overflow-hidden relative">
+        <div id="loadingIndicator" class="loading-overlay"><div class="spinner"></div></div>
+
+        <div class="flex-none p-4 sm:px-6 lg:px-8 z-10 bg-slate-100 no-print">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-slate-500">Total Bills</p>
+                        <h3 class="text-3xl font-bold text-slate-800 mt-1" id="totalRecords">0</h3>
+                        <p class="text-sm text-slate-600 mt-1" id="pageInfo">Showing 0 – 0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600">
+                        <i class="fa-solid fa-list-check text-xl"></i>
+                    </div>
+                </div>
+                <div class="md:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                   <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center text-green-600"><i class="fa-regular fa-calendar-check"></i></div>
+                        <div><p class="text-sm font-medium text-slate-500">Report Date</p><p class="text-base font-bold text-slate-800" id="currentDate"></p></div>
+                   </div>
+                   <div class="flex gap-2">
+                        <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm"><i class="fa-solid fa-file-excel mr-2"></i> Export Excel</button>
+                        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm"><i class="fa-solid fa-print mr-2"></i> Print</button>
+                   </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="flex-1 px-4 sm:px-6 lg:px-8 pb-4 overflow-hidden">
+            <div class="table-container shadow-sm">
+                <table id="ageingTable" class="table-scroll" tabindex="0">
+                    <thead>
+                        <tr>
+                            <th class="w-[4%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">SL</th>
+                            <th class="w-[8%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Bill Date</th>
+                            <th class="w-[8%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">E-Date</th>
+                            <th class="w-[6%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Type</th>
+                            <th class="w-[14%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Supplier</th>
+                            <th class="w-[11%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Login User</th>
+                            <th class="w-[9%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Incharge</th>
+                            <th class="w-[9%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Company</th>
+                            <th class="w-[9%] text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Bill No</th>
+                            <th class="w-[10%] justify-center text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">MD Status</th>
+                            <th class="w-[12%] justify-end text-xs font-bold text-slate-600 uppercase bg-slate-50 border-r border-slate-300">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="bg-white"></tbody>
+                    <tfoot id="tableFooter"></tfoot>
+                </table>
+                
+                <div id="paginationControls" class="flex-none border-t border-slate-200 bg-slate-50 p-2 sm:px-4 flex items-center justify-between no-print">
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const API_ENDPOINT = "{% url 'attendance:approval_api' %}";
+    let globalData = []; 
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        document.getElementById('currentDate').textContent = today;
+        fetchData(1);
+    });
+
+    /**
+     * FETCH DATA FROM SERVER
+     */
+    async function fetchData(page) {
+        document.getElementById('loadingIndicator').classList.add('active');
+        
+        const params = new URLSearchParams({
+            page: page,
+            module: document.getElementById('filter_module').value,
+            supplier: document.getElementById('filter_supplier').value,
+            employees: document.getElementById('filter_incharge').value,
+            mdapproval: document.getElementById('filter_md').value,
+            from_date: document.getElementById('from_date').value,
+            to_date: document.getElementById('to_date').value
+        });
+
+        try {
+            const res = await fetch(`${API_ENDPOINT}?${params.toString()}`);
+            
+            // Handle Non-JSON or Server Error Responses
+            if (!res.ok) {
+                const errorMsg = `Server Error: ${res.status}`;
+                throw new Error(errorMsg);
+            }
+
+            const data = await res.json();
+            globalData = data.results;
+            renderTable(data.results);
+            updatePagination(data);
+        } catch (e) {
+            console.error("API Error:", e);
+            document.getElementById('tableBody').innerHTML = `
+                <div class="w-full p-20 flex flex-col items-center justify-center text-slate-500">
+                    <i class="fa-solid fa-triangle-exclamation text-4xl text-red-400 mb-4"></i>
+                    <p class="font-bold text-red-600">Failed to load data from server</p>
+                    <p class="text-sm mt-1">Please check if the backend API is running correctly.</p>
+                </div>`;
+        } finally {
+            document.getElementById('loadingIndicator').classList.remove('active');
+        }
+    }
+
+    /**
+     * RENDER TABLE CONTENT
+     */
+    function renderTable(data) {
+        const tbody = document.getElementById('tableBody');
+        const tfoot = document.getElementById('tableFooter');
+        tbody.innerHTML = '';
+        tfoot.innerHTML = '';
+
+        if (!data || data.length === 0) {
+            tbody.innerHTML = `<div class="p-10 text-center text-slate-500 w-full">No records found</div>`;
+            return;
+        }
+
+        const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-GB') : '-';
+        const fmtMoney = (m) => m ? '₹ ' + parseFloat(m).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '-';
+        
+        let currentIncharge = null;
+        let groupCount = 0;
+        let totalAmount = 0;
+
+        data.forEach((item, index) => {
+            totalAmount += parseFloat(item.amount || 0);
+
+            // Sub-group summary logic
+            if (currentIncharge !== null && item.incharge !== currentIncharge) {
+                tbody.insertAdjacentHTML('beforeend', createSummaryRow(groupCount));
+                groupCount = 0;
+            }
+            currentIncharge = item.incharge;
+            groupCount++;
+
+            const statusBadge = item.md_status === 'Yes' 
+                ? `<span class="text-green-600 bg-green-100 px-2 py-0.5 rounded text-[10px] font-bold">YES</span>`
+                : (item.md_status === 'No' ? `<span class="text-red-600 bg-red-100 px-2 py-0.5 rounded text-[10px] font-bold">NO</span>` : `<span class="text-slate-400">-</span>`);
+
+            const row = `
+                <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100 text-sm">
+                    <td class="w-[4%] border-r border-slate-200 text-slate-500">${item.no}</td>
+                    <td class="w-[8%] border-r border-slate-200">${fmtDate(item.billdate)}</td>
+                    <td class="w-[8%] border-r border-slate-200">${fmtDate(item.edate)}</td>
+                    <td class="w-[6%] border-r border-slate-200 truncate" title="${item.module}">${item.module}</td>
+                    <td class="w-[14%] border-r border-slate-200 truncate font-medium text-slate-700" title="${item.supplier}">${item.supplier}</td>
+                    <td class="w-[11%] border-r border-slate-200 truncate" title="${item.username}">${item.username}</td>
+                    <td class="w-[9%] border-r border-slate-200 truncate" title="${item.incharge}">${item.incharge}</td>
+                    <td class="w-[9%] border-r border-slate-200 truncate" title="${item.company}">${item.company}</td>
+                    <td class="w-[9%] border-r border-slate-200 font-mono text-slate-600 truncate">${item.billno}</td>
+                    <td class="w-[10%] border-r border-slate-200 justify-center">${statusBadge}</td>
+                    <td class="w-[12%] border-r border-slate-200 justify-end font-mono font-bold text-slate-700">${fmtMoney(item.amount)}</td>
+                </tr>
+            `;
+            tbody.insertAdjacentHTML('beforeend', row);
+
+            if (index === data.length - 1) {
+                tbody.insertAdjacentHTML('beforeend', createSummaryRow(groupCount));
+            }
+        });
+
+        // Set Grand Total in TFOOT
+        tfoot.innerHTML = `
+            <tr>
+                <td class="w-[88%] justify-end text-xs font-bold text-slate-600 uppercase pr-4">Total Amount (Current Page)</td>
+                <td class="w-[12%] justify-end text-sm font-bold text-indigo-700 pr-3">${fmtMoney(totalAmount)}</td>
+            </tr>
+        `;
+    }
+
+    function createSummaryRow(count) {
+        return `
+            <tr class="bg-slate-50 font-semibold border-b border-slate-200">
+                <td class="w-[78%] border-r border-slate-200"></td>
+                <td class="w-[10%] border-r border-slate-200 justify-end px-2 text-right uppercase text-slate-500 font-bold text-[10px]">No of Bills</td>
+                <td class="w-[12%] border-r border-slate-200 justify-end px-2 text-right font-bold text-slate-700 font-mono">${count}</td>
+            </tr>
+        `;
+    }
+
+    /**
+     * PAGINATION UI
+     */
+    function updatePagination(data) {
+        document.getElementById('totalRecords').textContent = data.total_records;
+        const start = (data.page - 1) * 500 + 1;
+        const end = Math.min(data.page * 500, data.total_records);
+        document.getElementById('pageInfo').textContent = `Showing ${start} – ${end}`;
+
+        const nav = document.getElementById('paginationControls');
+        const totalPages = data.num_pages;
+        const currentPage = data.page;
+
+        const btnBase = "px-3 py-1.5 text-sm font-medium border rounded-md transition-colors min-w-[32px]";
+        const btnInactive = "bg-white text-slate-600 border-slate-300 hover:bg-slate-50";
+        const btnActive = "bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700";
+        const btnDisabled = "bg-slate-50 text-slate-400 border-slate-200 cursor-not-allowed";
+
+        let html = `<div class="text-sm text-slate-500 font-medium">Page ${currentPage} of ${totalPages}</div>`;
+        html += `<div class="flex items-center gap-1.5">`;
+
+        if (data.has_previous) {
+            html += `<button onclick="fetchData(${currentPage - 1})" class="${btnBase} ${btnInactive}">Prev</button>`;
+        } else {
+            html += `<button disabled class="${btnBase} ${btnDisabled}">Prev</button>`;
+        }
+
+        let startPage = Math.max(1, currentPage - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        
+        if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+
+        for (let i = startPage; i <= endPage; i++) {
+            if (i === currentPage) {
+                html += `<button class="${btnBase} ${btnActive}">${i}</button>`;
+            } else {
+                html += `<button onclick="fetchData(${i})" class="${btnBase} ${btnInactive}">${i}</button>`;
+            }
+        }
+
+        if (data.has_next) {
+            html += `<button onclick="fetchData(${currentPage + 1})" class="${btnBase} ${btnInactive}">Next</button>`;
+        } else {
+            html += `<button disabled class="${btnBase} ${btnDisabled}">Next</button>`;
+        }
+
+        html += `</div>`;
+        nav.innerHTML = html;
+    }
+
+    function resetFilters() {
+        document.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+        document.querySelectorAll('input').forEach(i => i.value = '');
+        fetchData(1);
+    }
+
+    function exportToExcel() {
+        const table = document.getElementById('ageingTable');
+        const wb = XLSX.utils.table_to_book(table, { sheet: "Approval Report", raw: true });
+        XLSX.writeFile(wb, "MD_Approval_Report.xlsx");
+    }
+</script>
+{% endblock %}

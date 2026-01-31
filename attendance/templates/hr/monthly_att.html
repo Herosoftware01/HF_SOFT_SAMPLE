@@ -1,0 +1,273 @@
+{% extends 'mains.html' %}
+{% block title %}Attendance Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="p-6 bg-slate-50 min-h-screen font-sans">
+
+    <div class="bg-white p-5 rounded-lg shadow-sm border border-slate-200 mb-6">
+        <div class="flex justify-between items-center mb-5">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800">Attendance Report</h1>
+                <p class="text-xs text-slate-500 mt-1">Manage daily attendance records</p>
+            </div>
+            <span class="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
+                January 2026
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Name</label>
+                <select id="filterName" class="w-full px-3 py-2 border border-slate-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="all">All Names</option>
+                    </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Code</label>
+                <select id="filterCode" class="w-full px-3 py-2 border border-slate-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="all">All Codes</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Unit</label>
+                <select id="filterUnit" class="w-full px-3 py-2 border border-slate-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="all">All Units</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">From Date</label>
+                <input type="date" id="startDate" value="2026-01-01" 
+                       class="w-full px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">To Date</label>
+                <input type="date" id="endDate" value="2026-01-15" 
+                       class="w-full px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white border border-slate-200 shadow-sm rounded-lg overflow-hidden">
+        <div class="overflow-x-auto max-h-[70vh]">
+            <table class="w-full text-xs border-collapse">
+                <thead class="bg-slate-100 sticky top-0 z-10 shadow-sm">
+                    <tr id="headerRow">
+                        <th class="border-b border-r border-slate-300 px-3 py-3 text-center w-12 font-bold text-slate-600">S.No</th>
+                        <th class="border-b border-r border-slate-300 px-3 py-3 text-center w-16 font-bold text-slate-600">Img</th>
+                        <th class="border-b border-r border-slate-300 px-3 py-3 text-center w-20 font-bold text-slate-600">Code</th>
+                        <th class="border-b border-r border-slate-300 px-3 py-3 text-center min-w-[150px] font-bold text-slate-600">Name</th>
+                        <th class="border-b border-r border-slate-300 px-3 py-3 text-center w-16 font-bold text-slate-600">Unit</th>
+                        <th class="border-b border-r border-slate-300 px-3 py-3 text-center w-24 font-bold text-slate-600">Dept</th>
+                        <th class="border-b border-r border-slate-300 px-2 py-3 text-center w-20 font-bold text-slate-600 leading-tight">Work<br>Days</th>
+                        </tr>
+                </thead>
+                <tbody id="tableBody" class="bg-white divide-y divide-slate-100">
+                    </tbody>
+            </table>
+        </div>
+        
+        <div class="bg-slate-50 px-4 py-2 border-t border-slate-200 text-xs text-slate-500 flex justify-between items-center">
+            <span id="recordCount">Loading...</span>
+            <div class="flex gap-2">
+                <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-green-600"></span> P</div>
+                <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span> A</div>
+                <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-yellow-500"></span> L</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // =========================
+    // 1. DATA SOURCE
+    // =========================
+    const employees = [
+        {
+            code: "11234",
+            name: "NANTHA",
+            unit: "2",
+            dept: "CHECKING",
+            workingDays: 26,
+            attendance: ["P","P","P","P","P","P","P","P","P","P","P","P","P","P","A","L","P","P","P","P","P","P","A","P","P","P","L","P","P","P","P"]
+        },
+        {
+            code: "11235",
+            name: "KUMAR",
+            unit: "1",
+            dept: "CUTTING",
+            workingDays: 24,
+            attendance: ["P","A","P","P","P","P","P","P","P","P","P","P","L","P","P","P","P","P","P","A","P","P","P","P","P","P","P","P","P","P","P"]
+        },
+        {
+            code: "11236",
+            name: "RAJESH",
+            unit: "2",
+            dept: "PACKING",
+            workingDays: 28,
+            attendance: Array(31).fill("P")
+        },
+        {
+            code: "11237",
+            name: "ARUN",
+            unit: "1",
+            dept: "CHECKING",
+            workingDays: 25,
+            attendance: Array(31).fill("P")
+        }
+    ];
+
+    // =========================
+    // 2. DOM ELEMENTS
+    // =========================
+    const headerRow = document.getElementById("headerRow");
+    const tableBody = document.getElementById("tableBody");
+    const recordCount = document.getElementById("recordCount");
+    
+    // Filters
+    const filterName = document.getElementById("filterName");
+    const filterCode = document.getElementById("filterCode");
+    const filterUnit = document.getElementById("filterUnit");
+    const startDateInput = document.getElementById("startDate");
+    const endDateInput = document.getElementById("endDate");
+
+    // =========================
+    // 3. INITIALIZATION
+    // =========================
+    
+    function populateDropdowns() {
+        // Extract Unique Values
+        const names = [...new Set(employees.map(e => e.name))].sort();
+        const codes = [...new Set(employees.map(e => e.code))].sort();
+        const units = [...new Set(employees.map(e => e.unit))].sort();
+
+        // Helper to add options
+        const addOpts = (select, list) => {
+            list.forEach(item => {
+                const opt = document.createElement("option");
+                opt.value = item;
+                opt.text = item;
+                select.appendChild(opt);
+            });
+        };
+
+        addOpts(filterName, names);
+        addOpts(filterCode, codes);
+        addOpts(filterUnit, units);
+    }
+
+    // =========================
+    // 4. RENDER FUNCTION
+    // =========================
+    function renderTable() {
+        // --- A. Get Filter Values ---
+        const selectedName = filterName.value;
+        const selectedCode = filterCode.value;
+        const selectedUnit = filterUnit.value;
+        
+        // Date Logic: Parse "2026-01-05" -> 5
+        const dateStartObj = new Date(startDateInput.value);
+        const dateEndObj = new Date(endDateInput.value);
+        
+        // Simulating Day Index (1-31) based on the date
+        // Note: In a real app, ensure months match. Here we just take the 'Day' part.
+        let startDay = dateStartObj.getDate() || 1;
+        let endDay = dateEndObj.getDate() || 31;
+
+        if (startDay > endDay) endDay = startDay; // Prevent negative range
+
+        // --- B. Reset Header ---
+        // Keep first 7 static columns
+        while (headerRow.children.length > 7) {
+            headerRow.removeChild(headerRow.lastChild);
+        }
+
+        // Add Date Headers
+        for (let d = startDay; d <= endDay; d++) {
+            const th = document.createElement("th");
+            th.className = "border-b border-r border-slate-300 px-1 py-3 text-center min-w-[35px] text-xs font-semibold text-slate-600 bg-slate-100";
+            th.innerText = d; // Shows "1", "2", etc.
+            headerRow.appendChild(th);
+        }
+
+        // --- C. Filter Employees ---
+        const filteredEmployees = employees.filter(emp => {
+            const matchName = selectedName === "all" || emp.name === selectedName;
+            const matchCode = selectedCode === "all" || emp.code === selectedCode;
+            const matchUnit = selectedUnit === "all" || emp.unit === selectedUnit;
+            return matchName && matchCode && matchUnit;
+        });
+
+        recordCount.innerText = `Showing ${filteredEmployees.length} Employee(s)`;
+
+        // --- D. Generate Rows ---
+        tableBody.innerHTML = ""; 
+
+        filteredEmployees.forEach((emp, index) => {
+            const tr = document.createElement("tr");
+            tr.className = "hover:bg-blue-50 transition-colors group";
+
+            // Static Columns
+            tr.innerHTML = `
+                <td class="border-r border-slate-200 px-3 py-2 text-center text-slate-500">${index + 1}</td>
+                <td class="border-r border-slate-200 px-2 py-2 text-center">
+                    <div class="w-6 h-6 bg-slate-200 text-slate-500 rounded-full mx-auto flex items-center justify-center text-[10px] font-bold">
+                        ${emp.name.charAt(0)}
+                    </div>
+                </td>
+                <td class="border-r border-slate-200 px-3 py-2 font-mono text-slate-600">${emp.code}</td>
+                <td class="border-r border-slate-200 px-3 py-2 font-semibold text-slate-800 ">${emp.name}</td>
+                <td class="border-r border-slate-200 px-3 py-2 text-center text-slate-600">${emp.unit}</td>
+                <td class="border-r border-slate-200 px-3 py-2 text-slate-600 text-xs">${emp.dept}</td>
+                <td class="border-r border-slate-200 px-2 py-2 text-center font-bold text-slate-700">${emp.workingDays}</td>
+            `;
+
+            // Dynamic Date Columns
+            for (let d = startDay; d <= endDay; d++) {
+                const status = emp.attendance[d - 1] || "-"; 
+                
+                let colorClass = "text-slate-300"; 
+                let bgClass = "";
+
+                if (status === "P") { colorClass = "text-green-600"; }
+                else if (status === "A") { colorClass = "text-red-500 font-bold"; bgClass = "bg-red-50"; }
+                else if (status === "L") { colorClass = "text-yellow-600 font-bold"; bgClass = "bg-yellow-50"; }
+
+                tr.innerHTML += `
+                    <td class="border-r border-slate-200 px-1 py-1 text-center font-bold uppercase text-[11px] ${colorClass} ${bgClass}">
+                        ${status}
+                    </td>
+                `;
+            }
+
+            tableBody.appendChild(tr);
+        });
+
+        if (filteredEmployees.length === 0) {
+            const totalCols = 7 + (endDay - startDay + 1);
+            tableBody.innerHTML = `<tr><td colspan="${totalCols}" class="p-8 text-center text-slate-400 italic">No records match these filters.</td></tr>`;
+        }
+    }
+
+    // =========================
+    // 5. EVENT LISTENERS
+    // =========================
+    
+    // Initialize
+    populateDropdowns();
+    renderTable();
+
+    // Change Listeners
+    [filterName, filterCode, filterUnit, startDateInput, endDateInput].forEach(el => {
+        el.addEventListener("change", renderTable);
+    });
+
+</script>
+
+{% endblock %}

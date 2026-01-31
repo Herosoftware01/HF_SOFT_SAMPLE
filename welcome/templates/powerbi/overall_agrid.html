@@ -1,0 +1,253 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+<title>AG Grid Enterprise - Vue Overall1</title>
+
+<!-- ✅ AG Grid CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css" />
+
+<!-- ✅ AG Grid Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.noStyle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 20px;
+}
+h2 {
+  text-align: center;
+}
+.ag-theme-alpine {
+  height: 80vh; /* Increased height */
+  width: 100%;
+}
+/* ✅ Header styling */
+.ag-theme-alpine .ag-header {
+  height: 70px !important; /* Increased header height */
+  min-height: 70px !important;
+  line-height: 1.2 !important;
+  background-color: #ced5d6;
+}
+.ag-theme-alpine .ag-header-cell {
+  padding: 8px !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+.ag-theme-alpine .ag-header-cell-label {
+  line-height: 1.2 !important;
+  font-weight: bold;
+  display: flex;
+  justify-content: center;
+  text-align: center;
+  flex-wrap: wrap;
+}
+
+/* ✅ Cell styling */
+.ag-theme-alpine .ag-cell {
+  white-space: normal !important;
+  line-height: 1.3 !important;
+  word-break: break-word !important;
+  padding: 6px !important;
+  align-items: center !important;
+}
+img.grid-img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.ag-floating-filter-input {
+  background-image: none !important;
+  padding-left: 4px !important;
+}
+.ag-menu-list, .ag-virtual-list-viewport {
+  background-color: antiquewhite!important;
+}
+.ag-cell-focus {
+  outline: none !important;
+  background-color: #fbbf24 !important;
+  color: black !important;
+  font-weight: bold;
+}
+.search-highlight {
+  background-color: #facc15;
+  color: black;
+  font-weight: bold;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+</style>
+
+<!-- 🔍 Global Search -->
+<input 
+  type="text" 
+  id="globalFilter" 
+  placeholder="Search all columns..." 
+  oninput="onGlobalFilterChanged()"
+  style="margin-bottom:10px;padding:8px 12px;width:100%;max-width:400px;border:1px solid #ccc;border-radius:4px;"
+/>
+
+<!-- 📊 Row Count -->
+<div id="rowCount" style="text-align:right;margin-bottom:10px;font-weight:bold;font-size:1.1em;"></div>
+
+<h2 style="margin-bottom:15px;">🧾 Vue Overall1 Data - AG Grid Enterprise</h2>
+<div id="myGrid" class="ag-theme-alpine"></div>
+
+<script>
+let gridApi;
+let totalRowCount = 0;
+
+// ✅ License Key
+agGrid.LicenseManager.setLicenseKey(
+  "[TRIAL]_this_{AG_Charts_and_AG_Grid}_Enterprise_key_{AG-104897}_is_granted_for_evaluation_only___Use_in_production_is_not_permitted___Please_report_misuse_to_legal@ag-grid.com___For_help_with_purchasing_a_production_key_please_contact_info@ag-grid.com___You_are_granted_a_{Single_Application}_Developer_License_for_one_application_only___All_Front-End_JavaScript_developers_working_on_the_application_would_need_to_be_licensed___This_key_will_deactivate_on_{30 November 2025}____[v3]_[0102]_MTc2NDQ2MDgwMDAwMA==a97c0b249a2f0bd2a1ed2c10804b61b5"
+);
+
+// 🔦 Highlight cell renderer
+function highlightingCellRenderer(params) {
+  if (params.node.group) return params.value;
+  const filterText = gridApi.getQuickFilter();
+  if (!filterText || params.value == null) return params.value;
+  const valueAsString = String(params.value);
+  const escaped = filterText.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  return valueAsString.replace(regex, `<span class="search-highlight">$1</span>`);
+}
+
+// 📈 Update Row Count
+function updateRowCount() {
+  if (!gridApi) return;
+  const displayed = gridApi.getDisplayedRowCount();
+  const rowCountElement = document.getElementById('rowCount');
+  if (displayed === totalRowCount)
+    rowCountElement.textContent = `Total Rows: ${totalRowCount}`;
+  else
+    rowCountElement.textContent = `Showing ${displayed} of ${totalRowCount} rows`;
+}
+
+// ✅ Columns
+const columnDefs = [
+  {
+    headerName: "Image",
+    field: "Image",
+    cellRenderer: (params) => {
+      return params.value
+        ? `<img src="${params.value}" class="grid-img" alt="image"/>`
+        : "";
+    },
+    width: 100,
+    filter: false
+  },
+  { field: "jobno", headerName: "Job No" },
+  { field: "o_buyer", headerName: "Buyer" },
+  { field: "o_merch", headerName: "Merchandiser" },
+  { field: "stylename", headerName: "Style Name" },
+  { field: "topbottom_des", headerName: "Top/Bottom" },
+  { field: "clr", headerName: "Colour" },
+  { field: "unit", headerName: "Unit" },
+  { field: "o_ordqty", headerName: "Order Qty", aggFunc: "sum" },
+  { field: "bc", headerName: "BC", aggFunc: "sum" },
+  { field: "sew", headerName: "Sew", aggFunc: "sum" },
+  { field: "tc", headerName: "TC", aggFunc: "sum" },
+  { field: "fc", headerName: "FC", aggFunc: "sum" },
+  { field: "ir", headerName: "IR", aggFunc: "sum" },
+  { field: "pac", headerName: "PAC", aggFunc: "sum" },
+];
+
+// ✅ Grid Options (no pagination, header height customized)
+const gridOptions = {
+  columnDefs: columnDefs,
+  rowHeight: 120,
+  headerHeight: 80, // ✅ controls header height in JS config
+  rowGroupPanelShow: "always",
+  animateRows: true,
+  enableRangeSelection: true,
+  pivotMode: false,
+  sideBar: true,
+  suppressPaginationPanel: true,
+  suppressScrollOnNewData: false,
+  defaultColDef: {
+    resizable: true,
+    sortable: true,
+    filter: 'agSetColumnFilter',
+    flex: 1,
+    wrapText: true,
+    autoHeight: true,
+    editable: true,
+    enableRowGroup: true,
+    enablePivot: true,
+    enableValue: true,
+    cellRenderer: highlightingCellRenderer,
+  },
+  onModelUpdated: updateRowCount,
+  onFirstDataRendered: updateRowCount,
+  onCellValueChanged: async (event) => {
+    if (event.oldValue === event.newValue) return;
+    if (confirm(`Do you want to update from "${event.oldValue}" to "${event.newValue}"?`)) {
+      try {
+        const response = await fetch("/vue_overall1_update/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": getCookie("csrftoken") },
+          body: JSON.stringify({ id: event.data.jobno, field: event.colDef.field, value: event.newValue }),
+        });
+        const result = await response.json();
+        if (!result.success) {
+          alert("❌ Update failed: " + (result.error || "Unknown error"));
+          event.node.setDataValue(event.colDef.field, event.oldValue);
+        }
+      } catch (err) {
+        alert("⚠️ Server error.");
+        event.node.setDataValue(event.colDef.field, event.oldValue);
+      }
+    } else {
+      event.node.setDataValue(event.colDef.field, event.oldValue);
+    }
+  },
+};
+
+// ✅ Initialize Grid
+const gridDiv = document.querySelector("#myGrid");
+gridApi = agGrid.createGrid(gridDiv, gridOptions);
+
+// 🔍 Global Search
+function onGlobalFilterChanged() {
+  gridApi.setGridOption('quickFilterText', document.getElementById('globalFilter').value);
+  gridApi.refreshCells({ force: true });
+}
+
+// ✅ Fetch Data
+async function fetchData() {
+  try {
+    const response = await fetch("/vue_overall1/");
+    const data = await response.json();
+    totalRowCount = data.length;
+    gridApi.setGridOption("rowData", data);
+  } catch (err) {
+    console.error("API fetch error:", err);
+  }
+}
+fetchData();
+
+// ✅ CSRF Helper
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== "") {
+    for (const cookie of document.cookie.split(";")) {
+      const trimmed = cookie.trim();
+      if (trimmed.substring(0, name.length + 1) === (name + "=")) {
+        cookieValue = decodeURIComponent(trimmed.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+</script>
+
+{% endblock %}

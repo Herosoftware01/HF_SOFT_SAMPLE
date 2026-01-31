@@ -1,0 +1,218 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+
+<!-- AG Grid CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-grid.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community/styles/ag-theme-alpine.css" />
+
+<style>
+/* Layout */
+#myGrid { height: 700px; width: 100%; box-sizing: border-box; }
+.page-title { background: #f8f0f2; padding: 8px 12px; font-weight:700; border-radius:6px; text-align:center; margin-bottom:12px; }
+
+/* Image cell */
+.ag-theme-alpine .image-cell img {
+    width: 100px;
+    height: 100px;
+    object-fit: contain;
+    border-radius:6px;
+    display:block;
+    margin: auto;
+}
+
+/* Text block inside a cell */
+.text-block {
+    padding: 6px 8px;
+    line-height: 1.15;
+    font-size: 13px;
+}
+.text-block .orderno { font-weight:700; display:block; margin-bottom:6px; }
+.text-block .muted { color:#444; font-size:12px; opacity:0.9; }
+
+/* Global search */
+#globalFilter { padding:8px; border:1px solid #d1d5db; border-radius:6px; width:320px; }
+
+/* Row count */
+#rowCount { text-align: right; margin-top:6px; font-weight:600; color:#374151; }
+
+/* make rows taller */
+.ag-row { min-height: 120px; }
+
+/* small responsive safety */
+@media (max-width: 900px) {
+  .ag-theme-alpine .image-cell img { width: 70px; height:70px; }
+  .text-block { font-size:12px; }
+}
+</style>
+
+<div class="bg-gray-50 p-6">
+    <div class="page-title">Accessory Images</div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px;">
+        <input id="globalFilter" type="text" placeholder="Search all columns..." />
+        <div id="rowCount">Total Rows: 0</div>
+    </div>
+
+    <div id="myGrid" class="ag-theme-alpine"></div>
+</div>
+
+<!-- AG Grid JS -->
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Keep a map of existing rows to compute diffs smoothly.
+    const existingMap = new Map();
+
+    // Image renderer (first column)
+    function imageRenderer(params) {
+        const url = params.value;
+        if (!url) return '';
+        // full URL expected (e.g. https://server.com/uploads/img1.jpg)
+        return `<div class="image-cell"><img src="${url}" alt="img" /></div>`;
+    }
+
+    // Text renderer (single column with stacked info)
+    function textRenderer(params) {
+        const d = params.data || {};
+        const orderno = d.orderno || '';
+        const grp = d.grp || '';
+        const descr = d.descr || '';
+        const colour = d.colour || '';
+        const siz = d.siz || '';
+        const acctype = d.acctype || '';
+
+        return `
+            <div class="text-block">
+                <span class="orderno">${escapeHtml(orderno)}</span>
+                <span class="muted">${escapeHtml(grp)}${grp ? '<br>' : ''}${escapeHtml(descr)}</span>
+                <div class="muted">${escapeHtml(colour)}${colour ? ' • ' : ''}${escapeHtml(siz)}${(colour||siz) ? '<br>' : ''}<small>${escapeHtml(acctype)}</small></div>
+            </div>
+        `;
+    }
+
+    // Escape to avoid XSS when inserting strings
+    function escapeHtml(str) {
+        if (!str && str !== 0) return '';
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // Column definitions: Image first, then a text-block column, then raw columns (optional)
+    const columnDefs = [
+        { headerName: 'Image', field: 'image', width: 140, cellRenderer: imageRenderer, sortable: false, filter: false, suppressMenu: true, pinned: null },
+        { headerName: 'Details', field: 'orderno', cellRenderer: textRenderer, autoHeight: true, width: 420, suppressMenu: true },
+        { headerName: 'OrderNo', field: 'orderno', width: 140, hide: true },
+        { headerName: 'Grp', field: 'grp', width: 140, hide: true },
+        { headerName: 'Descr', field: 'descr', width: 220, hide: true },
+        { headerName: 'Colour', field: 'colour', width: 120, hide: true },
+        { headerName: 'Size', field: 'siz', width: 120, hide: true },
+        { headerName: 'Type', field: 'acctype', width: 120, hide: true },
+    ];
+
+    // Grid options
+    const gridOptions = {
+        columnDefs,
+        defaultColDef: {
+            resizable: true,
+            sortable: true,
+            filter: true,
+            floatingFilter: true,
+        },
+        rowSelection: 'single',
+        animateRows: true,
+        getRowId: params => params.data.orderno, // primary key
+        rowHeight: 120,
+        suppressRowTransform: true, // helps smoother updates
+        onFirstDataRendered: params => params.api.sizeColumnsToFit(),
+        onFilterChanged: () => updateRowCount(),
+        onModelUpdated: () => updateRowCount(),
+    };
+
+    // create grid
+    const gridDiv = document.getElementById('myGrid');
+    new agGrid.Grid(gridDiv, gridOptions);
+
+    function updateRowCount() {
+        if (!gridOptions.api) return;
+        const displayed = gridOptions.api.getDisplayedRowCount();
+        const total = gridOptions.api.getModel().getRowCount();
+        const el = document.getElementById('rowCount');
+        el.textContent = displayed === total ? `Total Rows: ${total}` : `Showing ${displayed} of ${total} rows`;
+    }
+
+    // Smooth incremental fetch/update
+    async function fetchAndApply() {
+        try {
+            const res = await fetch('/accessory_image/');
+            if (!res.ok) throw new Error('Network response was not ok');
+            const newData = await res.json();
+
+            // Build quick map of new data by id
+            const newMap = new Map();
+            newData.forEach(r => newMap.set(r.orderno, r));
+
+            if (existingMap.size === 0) {
+                // first load
+                gridOptions.api.setRowData(newData);
+            } else {
+                // compute adds, updates, removes
+                const toAdd = [];
+                const toUpdate = [];
+                const toRemove = [];
+
+                // find adds & updates
+                newMap.forEach((row, id) => {
+                    if (!existingMap.has(id)) {
+                        toAdd.push(row);
+                    } else {
+                        const old = existingMap.get(id);
+                        // quick deep check (stringify) — inexpensive for small rows
+                        if (JSON.stringify(old) !== JSON.stringify(row)) {
+                            toUpdate.push(row);
+                        }
+                    }
+                });
+
+                // find removes
+                existingMap.forEach((_, id) => {
+                    if (!newMap.has(id)) toRemove.push({ orderno: id });
+                });
+
+                // apply transaction async for smoothness
+                const tran = {};
+                if (toAdd.length) tran.add = toAdd;
+                if (toUpdate.length) tran.update = toUpdate;
+                if (toRemove.length) tran.remove = toRemove;
+                if (Object.keys(tran).length) gridOptions.api.applyTransactionAsync(tran);
+            }
+
+            // replace existingMap snapshot
+            existingMap.clear();
+            newData.forEach(r => existingMap.set(r.orderno, r));
+            updateRowCount();
+        } catch (err) {
+            console.error('Error loading accimage data:', err);
+        }
+    }
+
+    // Global quick filter
+    document.getElementById('globalFilter').addEventListener('input', (e) => {
+        const v = e.target.value;
+        gridOptions.api.setQuickFilter(v);
+        updateRowCount();
+    });
+
+    // initial load + periodic smooth refresh
+    fetchAndApply();
+    const REFRESH_MS = 3000; // safe interval
+    setInterval(fetchAndApply, REFRESH_MS);
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends 'mains.html' %}
+{% load static %}
+{% block content %}
+<div class="bg-gray-100 h-screen">
+  <div class="flex h-full">
+
+    <!-- Center display area -->
+    <div class="flex flex-col items-center justify-center bg-white shadow-md p-6 flex-grow">
+      <div class="text-center mb-6">
+        <h1 class="text-2xl font-bold mb-4">Order Image</h1>
+        <!-- Image + Details side by side -->
+        <div class="flex items-center justify-center gap-8">
+          <img id="mainImage" src="" alt="Selected" class="max-h-[70vh] max-w-[60vw] object-contain border rounded shadow-sm">
+          <!-- Details beside image -->
+          <div class="text-left bg-gray-50 p-4 rounded shadow-md min-w-[220px] max-h-[50vh] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-100">
+            <h2 class="text-lg font-medium mb-2">ID: <span id="mainJobno" class="font-semibold text-blue-700"></span></h2>
+            <h2 class="text-lg font-medium">Color: <span id="mainclr" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">o_ordqty: <span id="o_ordqty" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">o_merch: <span id="o_merch" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">unit: <span id="unit" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">topbottom_des: <span id="topbottom_des" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">bc: <span id="bc" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">sew: <span id="sew" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">tc: <span id="tc" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">fc: <span id="fc" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">ir: <span id="ir" class="font-semibold text-green-700"></span></h2>
+            <h2 class="text-lg font-medium">pac: <span id="pac" class="font-semibold text-green-700"></span></h2>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right side thumbnail list -->
+    <div class="w-64 bg-gray-200 p-4 overflow-y-auto">
+      <h2 class="text-xl font-bold mb-4">Order</h2>
+
+      <div class="flex gap-6 text-blue-600 underline mb-4">
+        <a href="/hru/">HR</a>
+        <a href="/machineu/">Machine</a>
+        <a href="/youtube/">Order</a>
+      </div>
+
+      <!-- Filter input -->
+      <div class="mb-4">
+        <label class="block mb-2 font-medium">Filter by Jobno:</label>
+        <input type="text" id="jobnoFilter" class="w-full p-2 border border-gray-300 rounded" placeholder="Enter jobno to filter" />
+      </div>
+
+      <!-- Thumbnails -->
+      <div id="imageList" class="space-y-4">
+        {% for emp in datas %}
+        {% if emp.Image %}
+        <div class="flex items-center space-x-2 cursor-pointer hover:bg-gray-300 p-2 rounded transition"
+             onclick="showImage(this)"
+             data-img="{{ emp.Image }}"
+             data-jobno="{{ emp.jobno }}"
+             data-clr="{{ emp.clr }}"
+             data-o_ordqty="{{ emp.o_ordqty }}"
+             data-o_merch="{{ emp.o_merch }}"
+             data-unit="{{ emp.unit }}"
+             data-topbottom_des="{{ emp.topbottom_des }}"
+             data-bc="{{ emp.bc }}"
+             data-sew="{{ emp.sew }}"
+             data-tc="{{ emp.tc }}"
+             data-fc="{{ emp.fc }}"
+             data-ir="{{ emp.ir }}"
+             data-pac="{{ emp.pac }}">
+          <img src="{{ emp.Image }}" alt="Thumbnail" class="w-16 h-12 object-cover rounded border">
+          <div>
+            <p class="font-medium">ID: {{ emp.jobno }}</p>
+            <p class="font-medium">Color: {{ emp.clr }}</p>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const mainImage = document.getElementById('mainImage');
+    const jobnoFilter = document.getElementById('jobnoFilter');
+
+    // Function to show selected image and all fields
+    function showImage(element) {
+      mainImage.src = element.dataset.img || '';
+      document.getElementById('mainJobno').textContent = element.dataset.jobno || '';
+      document.getElementById('mainclr').textContent = element.dataset.clr || '';
+      // Fill all extra fields
+      document.getElementById('o_ordqty').textContent = element.dataset.o_ordqty || '';
+      document.getElementById('o_merch').textContent = element.dataset.o_merch || '';
+      document.getElementById('unit').textContent = element.dataset.unit || '';
+      document.getElementById('topbottom_des').textContent = element.dataset.topbottom_des || '';
+      document.getElementById('bc').textContent = element.dataset.bc || '';
+      document.getElementById('sew').textContent = element.dataset.sew || '';
+      document.getElementById('tc').textContent = element.dataset.tc || '';
+      document.getElementById('fc').textContent = element.dataset.fc || '';
+      document.getElementById('ir').textContent = element.dataset.ir || '';
+      document.getElementById('pac').textContent = element.dataset.pac || '';
+
+      // Highlight selected
+      document.querySelectorAll('#imageList div').forEach(div => div.classList.remove('bg-gray-400'));
+      element.classList.add('bg-gray-400');
+    }
+
+    // Show first image automatically
+    const firstThumbnail = document.querySelector('#imageList div');
+    if (firstThumbnail) showImage(firstThumbnail);
+
+    // Filter thumbnails
+    jobnoFilter.addEventListener('keyup', function() {
+      const filter = this.value.toLowerCase();
+      const thumbnails = document.querySelectorAll('#imageList div');
+      let firstVisible = null;
+
+      thumbnails.forEach(div => {
+        const jobno = div.dataset.jobno.toLowerCase();
+        if (jobno.includes(filter)) {
+          div.style.display = '';
+          if (!firstVisible) firstVisible = div;
+        } else {
+          div.style.display = 'none';
+        }
+      });
+
+      if (firstVisible) showImage(firstVisible);
+      else {
+        mainImage.src = '';
+        document.querySelectorAll('span').forEach(s => s.textContent = '');
+      }
+    });
+  </script>
+</div>
+{% endblock %}
+
+
+
+
+
+

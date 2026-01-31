@@ -1,0 +1,303 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block content %}
+  <title>Month Year Calendar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* body { padding: 20px; } */
+    .grid div { page-break-inside: avoid; }
+
+      /* Hide watermark & signatures on screen */
+    #printWatermark,
+    #printSignatures {
+      display: none;
+    }
+
+
+    /* ===================== PRINT STYLES ===================== */
+    @media print {
+  /* Hide everything */
+  body * {
+    visibility: hidden;
+  }
+    /* Show only required sections */
+    #calendar, #calendar *,
+    #unitName, #unitName *,
+    #title, #title *,
+    #printSignatures, #printSignatures *,
+    #printWatermark {
+      visibility: visible;
+    }
+
+
+       #title {
+        position: absolute;
+        top: 40px;
+        left: 0;
+        width: 100%;
+        text-align: center;
+        font-weight: 600;
+        font-size: 1.25rem; /* text-lg */
+    }
+
+    /* Watermark */
+    #printWatermark {
+      display: block;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-30deg);
+      font-size: 6rem;
+      font-weight: 700;
+      color: rgba(0, 0, 0, 0.08);
+      white-space: nowrap;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+  #calendar .h-24 {
+    height: auto !important;
+  }
+
+
+  #printSignatures {
+    display: block !important;
+    position: absolute;
+    bottom: 40px;
+    left: 0;
+    width: 100%;
+  }
+
+  #unitName {
+    position: absolute;
+    top: 10px;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    font-weight: 600;
+    font-size: 1.125rem; /* text-lg */
+  }
+  #calendar {
+    position: absolute;
+    top: 80px; /* leave space for unit name */
+    left: 0;
+    width: 100%;
+  }
+  
+}
+  </style>
+
+<div class="min-h-screen flex items-center justify-center 
+            bg-[url('{% static 'images/blue.jpg' %}')] 
+            bg-cover bg-center w-full">
+
+<div class="container mx-auto bg-white rounded-lg shadow p-4">
+
+  <!-- Controls -->
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <select id="monthSelect" class="border rounded px-3 py-2" onchange="changeMonth(this.value)">
+      <option value="0">January</option>
+      <option value="1">February</option>
+      <option value="2">March</option>
+      <option value="3">April</option>
+      <option value="4">May</option>
+      <option value="5">June</option>
+      <option value="6">July</option>
+      <option value="7">August</option>
+      <option value="8">September</option>
+      <option value="9">October</option>
+      <option value="10">November</option>
+      <option value="11">December</option>
+    </select>
+
+    <select id="yearSelect" class="border rounded px-3 py-2" onchange="changeYear(this.value)"></select>
+
+    <div class="flex gap-2">
+      <a href="/unit/job-form">
+        <button class="px-4 py-2 bg-green-500 text-white rounded">New Entry</button>
+      </a>
+      <!-- <button onclick="toggleView('month')" class="px-4 py-2 bg-blue-500 text-white rounded">Month</button> -->
+      <!-- <button onclick="toggleView('year')" class="px-4 py-2 bg-green-500 text-white rounded">Year</button> -->
+      <a href="/unit/jobs/"><button  class="px-4 py-2 bg-sky-500 text-white rounded">All Datas</button></a>
+    </div>
+
+    <form method="get" class="flex items-center gap-2">
+      <label class="font-semibold">Unit:</label>
+      <select name="unit" onchange="this.form.submit()"
+              class="border border-gray-300 rounded px-3 py-2">
+        <option value="">All Units</option>
+        {% for unit in units %}
+          <option value="{{ unit }}" {% if unit == selected_unit %}selected{% endif %}>
+            Unit {{ unit }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+
+    <button type="button" onclick="printCalendar()" class="px-4 py-2 bg-gray-600 text-white rounded">Print</button>
+  </div>
+
+  <!-- Unit name displayed above calendar -->
+  <div id="unitName" class="text-center font-semibold mb-4 text-lg">
+    Unit: {% if selected_unit %} Unit {{ selected_unit }} {% else %} All Units {% endif %}
+  </div>
+
+  <!-- Calendar Title -->
+  <h2 id="title" class="text-xl font-semibold mb-4 text-center"></h2>
+
+  <!-- Calendar Container -->
+  <div id="calendar" class="overflow-auto">
+    <pre>{{ events_json }}</pre>
+  </div>
+
+  <!-- Signature Lines (hidden on screen) -->
+  <div id="printSignatures" class="mt-6">
+    <div class="flex justify-between mt-12">
+      <div class="text-center">
+        <hr class="border-t border-black w-48">
+        <p>Planning</p>
+      </div>
+      <div class="text-center">
+        <hr class="border-t border-black w-48">
+        <p>PPC Head</p>
+      </div>
+      <div class="text-center">
+        <hr class="border-t border-black w-48">
+        <p>Incharge</p>
+      </div>
+      <div class="text-center">
+        <hr class="border-t border-black w-48">
+        <p>FM</p>
+      </div>
+      <div class="text-center">
+        <hr class="border-t border-black w-48">
+        <p>MD</p>
+      </div>
+    </div>
+  </div>
+  
+</div>
+
+<!-- PRINT WATERMARK -->
+<div id="printWatermark">
+  Hero Software
+</div>
+
+<script>
+let currentDate = new Date();
+let view = "month";
+const events = {{ events_json|safe }};
+
+
+function populateYears() {
+  const yearSelect = document.getElementById("yearSelect");
+  yearSelect.innerHTML = "";
+  const currentYear = new Date().getFullYear();
+  for (let y = currentYear -1; y <= currentYear + 1; y++) {
+    const opt = document.createElement("option");
+    opt.value = y;
+    opt.text = y;
+    yearSelect.appendChild(opt);
+  }
+}
+
+function syncSelectors() {
+  document.getElementById("monthSelect").value = currentDate.getMonth();
+  document.getElementById("yearSelect").value = currentDate.getFullYear();
+}
+
+function changeMonth(month) {
+  currentDate.setMonth(parseInt(month));
+  view = "month";
+  render();
+}
+
+function changeYear(year) {
+  currentDate.setFullYear(parseInt(year));
+  view = "month";
+  render();
+}
+
+function toggleView(type) {
+  view = type;
+  render();
+}
+
+function renderMonth() {
+  const calendar = document.getElementById("calendar");
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  document.getElementById("title").innerText = currentDate.toLocaleString("default", { month: "long" }) + " " + year;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let html = `<div class="grid grid-cols-7 text-center font-medium text-gray-500 mb-2">
+    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+  </div><div class="grid grid-cols-7 gap-2 text-sm">`;
+
+  for (let i = 0; i < firstDay; i++) html += `<div class="h-24 border rounded"></div>`;
+
+  for(let day=1;day<=daysInMonth;day++){
+        const key = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+        html += `<div class="h-24 border border-gray-600 rounded p-1 overflow-auto">
+            <div class="font-semibold">${day}</div>
+            ${
+            (events[key]||[]).map(e=>{
+                const isFinish = e.includes('(F)');
+                const isS = e.includes('(S)');
+                return `<div class="mt-1 text-xs rounded px-1 ${
+                    isFinish ? 'text-red-700 text-[11px] font-bold' :
+                    isS ? 'text-green-700 text-[11px] font-bold' : 'text-blue-700'
+                }">
+                    ${e}
+                </div>`;
+            }).join('')
+            
+            }
+        </div>`;
+    }
+  
+
+  html += `</div>`;
+  calendar.innerHTML = html;
+}
+
+function renderYear() {
+  const calendar = document.getElementById("calendar");
+  const year = currentDate.getFullYear();
+  document.getElementById("title").innerText = year;
+
+  let html = `<div class="grid grid-cols-2 md:grid-cols-4 gap-4">`;
+  for (let m = 0; m < 12; m++) {
+    html += `<div onclick="openMonth(${m})" class="cursor-pointer border rounded p-4 text-center hover:bg-gray-100">
+      <div class="font-semibold">${new Date(year, m).toLocaleString("default", { month: "long" })}</div>
+    </div>`;
+  }
+  html += `</div>`;
+  calendar.innerHTML = html;
+}
+
+function openMonth(month) {
+  currentDate.setMonth(month);
+  view = "month";
+  render();
+}
+
+function render() {
+  syncSelectors();
+  if (view === "month") renderMonth();
+  else renderYear();
+}
+
+populateYears();
+render();
+
+function printCalendar() {
+  window.print();
+}
+</script>
+
+</div>
+{% endblock content %}

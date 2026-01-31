@@ -1,0 +1,246 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block content %}
+
+<div class="bg-[url('{% static 'images/blue.jpg' %}')] bg-cover bg-center bg-no-repeat min-h-screen font-sans text-gray-800 p-6">
+
+  <!-- Employee Details -->
+  <div class="bg-white shadow-md rounded-lg p-6 max-w-3xl mx-auto mb-6">
+    <div class="flex justify-between mb-4">
+      <div>
+        <h3 class="text-xl font-semibold text-gray-700 mb-4">👥 Current Employee Allocation</h3>
+      </div>
+      <div>
+        <a href="{% url 'machine_jobs' machine_id %}" class="text-blue-600 hover:underline">
+          <button class="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded">Employee Allocate</button>
+        </a>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-4 text-left">
+      <h3 class="text-black font-bold">
+        <strong class="text-blue-700 text-md px-2">Roll Checker : </strong> {{ emp_data.emp_name_1 }} - {{ emp_data.emp_id1 }}
+      </h3>
+      <h3 class="text-black font-bold">
+        <strong class="text-blue-700 text-md px-2">Helper : </strong> {{ emp_data.emp_name_2 }} - {{ emp_data.emp_id2 }}
+      </h3>
+    </div>
+  </div>
+
+  <!-- Machine ID -->
+  <div class="flex justify-around">
+    <div class="text-center text-lg mb-6 space-y-1">
+      <h2 class="text-white font-bold">Machine ID : {{ group_id }}</h2>  
+    </div>
+    <div>
+    <a href="{% url 'machine_report' machine_id %}"
+       class="text-white bg-violet-700 hover:bg-violet-800 font-medium py-2 px-4 rounded transition">
+      📄 Report
+    </a>
+  </div>
+    <div>
+      <a href="{% url 'roll_report' %}" class="text-red-600 hover:underline">Roll status</a>
+    </div>
+  </div>
+
+  <!-- Form Section -->
+  <!-- <div class="bg-gray-200 rounded-xl shadow-xl max-w-5xl mx-auto p-12 transition-transform transform hover:scale-[1.01] duration-200 animate-fade-in"> -->
+  <div class="">
+    
+    <form id="rollCheckForm" method="GET" action="{% url 'fetch_roll_details' %}"
+      class="bg-white rounded-3xl shadow-2xl overflow-hidden max-w-xl mx-auto my-8">
+
+      {% csrf_token %}
+
+      <div class="justify-items-center">
+
+        <!-- Left Panel -->
+        <div class="w-[400px] p-6 sm:p-8 md:p-10 flex flex-col justify-center">
+          <h2 class="text-2xl sm:text-3xl font-bold text-blue-600 mb-6 text-center md:text-left">
+            Roll Check
+          </h2>
+
+          <label for="roll_no" class="block text-base sm:text-lg font-semibold mb-2">
+            Scan Roll No:
+          </label>
+          <input type="text" name="rollno" id="roll_no" placeholder="Scan Your Roll No" required autofocus
+                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-400 outline-none transition mb-4">
+
+          <input type="hidden" name="machine_id" value="{{ group_id }}">
+          <input type="hidden" name="employee_name" value="{{ emp_data.emp_name_1 }}">
+          <input type="hidden" name="emp_id1" value="{{ emp_data.emp_id1 }}">
+          <input type="hidden" name="emp_id2" value="{{ emp_data.emp_id2 }}">
+
+          <button type="submit"
+                  class="bg-blue-500 text-white px-6 py-3 rounded-md hover:bg-blue-600 transition w-full sm:w-auto">
+            ➡️ Next
+          </button>
+        </div>
+
+      </div>
+    </form>
+
+
+    {% if messages %}
+    <div class="text-red-600 mt-4 text-center">
+      <ul class="space-y-1">
+        {% for message in messages %}
+          <li>{{ message }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Fade In Animation -->
+  <style>
+    .animate-fade-in {
+      animation: fadeIn 0.6s ease-out both;
+    }
+    @keyframes fadeIn {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+
+  <!-- JavaScript Section -->
+  <script>
+    // CSRF helper
+    function getCSRFToken() {
+      const name = 'csrftoken';
+      const cookieValue = document.cookie.split('; ').find(row => row.startsWith(name + '='));
+      return cookieValue ? decodeURIComponent(cookieValue.split('=')[1]) : '';
+    }
+
+    document.getElementById('rollCheckForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const rollNo = document.getElementById('roll_no').value.trim();
+      const machineId = "{{ group_id }}";
+      const empName = "{{ emp_data.emp_name_1 }}";
+      const emp_id1 = "{{ emp_data.emp_id1 }}";
+      const emp_id2 = "{{ emp_data.emp_id2 }}";
+
+      if (!rollNo) {
+          alert("Please enter a roll number");
+          return;
+      }
+
+      fetch(`/roll/check_roll_exists/?rollno=${encodeURIComponent(rollNo)}`)
+          .then(res => res.json())
+          .then(data => {
+              if (data.exists) {
+                  const empId = prompt("Roll already exists. Enter Incharge ID:");
+                  const password = prompt("Enter Password:");
+
+                  if (!empId || !password) {
+                      alert("Both Employee ID and Password are required.");
+                      return;
+                  }
+
+                  fetch('/roll/validate_user/', {
+                      method: 'POST',
+                      headers: {
+                          'Content-Type': 'application/json',
+                          'X-CSRFToken': getCSRFToken(),
+                      },
+                      body: JSON.stringify({ emp_id: empId, password: password }),
+                  })
+                  .then(res => res.json())
+                  .then(result => {
+                      if (result.valid) {
+                          const empNameEncoded = encodeURIComponent(result.emp_name);
+                          const url = `{% url 'fetch_roll_details' %}?rollno=${encodeURIComponent(rollNo)}&machine_id=${encodeURIComponent(machineId)}&employee_name=${empNameEncoded}&emp_id1=${encodeURIComponent(emp_id1)}&emp_id2=${encodeURIComponent(emp_id2)}`;
+                          window.location.href = url;
+                      } else {
+                          alert("Invalid credentials.");
+                      }
+                  });
+              } else {
+                  const url = `{% url 'fetch_roll_details' %}?rollno=${encodeURIComponent(rollNo)}&machine_id=${encodeURIComponent(machineId)}&employee_name=${encodeURIComponent(empName)}&emp_id1=${encodeURIComponent(emp_id1)}&emp_id2=${encodeURIComponent(emp_id2)}`;
+                  window.location.href = url;
+              }
+          })
+          .catch(err => {
+              console.error("Fetch check_roll_exists failed:", err);
+              alert("Error checking roll number: " + err);
+          });
+  });
+
+    // QR Code Scanner
+    let qrReader;
+
+    function startScanner() {
+      const qrReaderContainer = document.getElementById("qr-reader");
+      qrReaderContainer.innerHTML = "";
+
+      if (!qrReader) {
+        qrReader = new Html5Qrcode("qr-reader");
+      }
+
+      Html5Qrcode.getCameras().then(devices => {
+        if (devices && devices.length) {
+          const cameraId = devices[0].id;
+
+          qrReader.start(
+            cameraId,
+            { fps: 10, qrbox: 250 },
+            qrCodeMessage => {
+              qrReader.stop();
+
+              const rollNo = encodeURIComponent(qrCodeMessage.trim());
+              const machineId = encodeURIComponent("{{ group_id|default:'' }}");
+
+              fetch(`/roll/check_roll_exists/?rollno=${rollNo}`)
+                .then(res => res.json())
+                .then(data => {
+                  if (data.exists) {
+                    const empId = prompt("Roll already exists.\nEnter Incharge ID:");
+                    const password = prompt("Enter Password:");
+
+                    if (!empId || !password) {
+                      alert("Both Employee ID and Password are required.");
+                      return;
+                    }
+
+                    fetch('/roll/validate_user/', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCSRFToken()
+                      },
+                      body: JSON.stringify({ emp_id: empId, password: password })
+                    })
+                    .then(res => res.json())
+                    .then(result => {
+                      if (result.valid) {
+                        const url = `{% url 'fetch_roll_details' %}?rollno=${rollNo}&machine_id=${machineId}`;
+                        window.location.href = url;
+                      } else {
+                        alert("Invalid credentials.");
+                      }
+                    });
+                  } else {
+                    const url = `{% url 'fetch_roll_details' %}?rollno=${rollNo}&machine_id=${machineId}`;
+                    window.location.href = url;
+                  }
+                })
+                .catch(() => alert("Error during QR validation."));
+            },
+            errorMessage => {
+              console.log("Scanning error:", errorMessage);
+            }
+          );
+        } else {
+          qrReaderContainer.innerHTML = "<p style='color: red;'>No cameras found.</p>";
+        }
+      }).catch(err => {
+        console.error("Camera access error:", err);
+        qrReaderContainer.innerHTML = "<p style='color: red;'>Camera access denied or unavailable.</p>";
+      });
+    }
+  </script>
+
+</div>
+
+{% endblock %}

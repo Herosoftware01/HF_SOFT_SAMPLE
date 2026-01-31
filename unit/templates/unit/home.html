@@ -1,0 +1,173 @@
+{% load dict_filters %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Colorful Unit Cards</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<!-- <body class="bg-gradient-to-br from-indigo-100 via-purple-100 to-pink-100 min-h-screen sm:p-2 md:p-6"> -->
+
+ <body class="min-h-screen bg-cover bg-center w-full" style="background-image: url('{% static 'images/blue.jpg' %}');">
+
+  <h1 class="text-3xl font-bold text-center mb-8 text-white">Unit Dashboard</h1>
+
+
+
+  <div id="loginModal"
+     class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+  <div class="bg-white p-6 rounded-xl shadow-xl w-full max-w-sm">
+
+    <h2 id="modalUnitName" class="text-xl font-bold text-indigo-600 mb-4"></h2>
+
+    <div id="loginError" class="hidden bg-red-100 text-red-700 p-2 rounded mb-3"></div>
+
+    <form id="loginForm">
+      {% csrf_token %}
+      <input type="hidden" id="unitInput">
+
+      <label class="font-semibold">User ID</label>
+      <input type="text" id="userIdInput"
+        class="w-full p-2 border rounded mb-3" required>
+
+      <label class="font-semibold">Password</label>
+      <input type="password" id="passwordInput"
+        class="w-full p-2 border rounded mb-4" required>
+
+      <button type="submit"
+        class="w-full bg-blue-600 text-white py-2 rounded-lg">
+        Login
+      </button>
+    </form>
+
+    <button onclick="closeModal()"
+      class="w-full mt-3 text-gray-600 hover:text-gray-900">
+      Cancel
+    </button>
+
+  </div>
+</div>
+
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+
+    <!-- UNIT 1 -->
+    <a onclick="openLogin('UNIT-1')">
+      <div class="relative bg-gradient-to-br from-pink-500 to-red-500 text-white rounded-2xl h-40
+                  flex items-center justify-center text-2xl font-bold shadow-xl cursor-pointer
+                  transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+        <span class="absolute top-3 left-3 bg-white text-red-600 text-sm font-bold px-3 py-1 rounded-full shadow">
+          {{ unit_counts|get_key:"UNIT-1" }}
+        </span>  
+        <!-- <a href="{% url 'allocate' 'UNIT-1' %}">Unit 1</a> -->
+        Unit 1
+      </div>
+    </a>
+
+    <!-- UNIT 2 -->
+    <a onclick="openLogin('UNIT-2')">
+      <div class="relative bg-gradient-to-br from-blue-500 to-indigo-500 text-white rounded-2xl h-40
+                  flex items-center justify-center text-2xl font-bold shadow-xl cursor-pointer
+                  transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+        <span class="absolute top-3 left-3 bg-white text-blue-600 text-sm font-bold px-3 py-1 rounded-full shadow">
+          {{ unit_counts|get_key:"UNIT-2" }}
+        </span>
+        <!-- <a href="{% url 'allocate' 'UNIT-2' %}">Unit 2</a> -->
+          Unit 2
+      </div>
+    </a>
+
+    <!-- UNIT 3 -->
+    <a onclick="openLogin('UNIT-3')">
+      <div class="relative bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-2xl h-40
+                  flex items-center justify-center text-2xl font-bold shadow-xl cursor-pointer
+                  transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+        <span class="absolute top-3 left-3 bg-white text-green-600 text-sm font-bold px-3 py-1 rounded-full shadow">
+          {{ unit_counts|get_key:"UNIT-3" }}
+        </span>
+          <!-- <a href="{% url 'allocate' 'UNIT-3' %}">Unit 3</a> -->
+          Unit 3
+      </div>
+    </a>
+
+    <!-- UNIT 4 -->
+    <a onclick="openLogin('UNIT-4')">
+      <div class="relative bg-gradient-to-br from-yellow-500 to-orange-500 text-white rounded-2xl h-40
+                  flex items-center justify-center text-2xl font-bold shadow-xl cursor-pointer
+                  transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+        <span class="absolute top-3 left-3 bg-white text-yellow-600 text-sm font-bold px-3 py-1 rounded-full shadow">
+          {{ unit_counts|get_key:"UNIT-4" }}
+        </span>
+        <!-- <a href="{% url 'allocate' 'UNIT-4' %}">Unit 4</a> -->
+        Unit 4
+      </div>
+    </a>
+
+    <!-- UNIT 5 -->
+     <a onclick="openLogin('UNIT-5')">
+      <div class="relative bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white rounded-2xl h-40
+                  flex items-center justify-center text-2xl font-bold shadow-xl cursor-pointer
+                  transform transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+        <span class="absolute top-3 left-3 bg-white text-purple-600 text-sm font-bold px-3 py-1 rounded-full shadow">
+          {{ unit_counts|get_key:"UNIT-5" }}
+        </span>
+        <!-- <a href="{% url 'allocate' 'UNIT-5' %}">Unit 5</a> -->
+        Unit 5
+      </div>
+    </a>
+
+  </div>
+
+</body>
+
+<script>
+  // Open popup with selected unit
+  function openLogin(unit) {
+    document.getElementById("modalUnitName").innerText = "Login for " + unit;
+    document.getElementById("unitInput").value = unit;
+    document.getElementById("loginModal").classList.remove("hidden");
+    document.getElementById("loginModal").classList.add("flex");
+  }
+
+  // Close popup
+  function closeModal() {
+    document.getElementById("loginModal").classList.add("hidden");
+    document.getElementById("loginModal").classList.remove("flex");
+  }
+
+  // Handle login submit
+  document.getElementById("loginForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const unit = document.getElementById("unitInput").value;
+    const user_id = document.getElementById("userIdInput").value;
+    const password = document.getElementById("passwordInput").value;
+
+    const response = await fetch("/unit/unit_login_api/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": "{{ csrf_token }}"
+        },
+        body: JSON.stringify({
+            unit: unit,
+            user_id: user_id,
+            password: password
+        })
+    });
+
+    const result = await response.json();
+
+    if (result.status === "success") {
+        window.location.href = `/unit/allocate/${unit}/`;
+    } else {
+        const errorBox = document.getElementById("loginError");
+        errorBox.innerText = "Invalid username or password";
+        errorBox.classList.remove("hidden");
+    }
+});
+</script>
+</html>

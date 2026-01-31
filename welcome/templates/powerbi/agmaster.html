@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid Master Detail Example</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/styles/ag-grid.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/styles/ag-theme-alpine.css" />
+  <!-- <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@29.3.2/dist/ag-grid-community.min.noStyle.js"></script> -->
+
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise@29.3.2/dist/ag-grid-enterprise.min.js"></script>
+
+
+  <style>
+    body, html, #myGrid {
+      height: 600px;
+      width: 100%;
+      margin: 0;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+  <div id="myGrid" class="ag-theme-alpine"></div>
+
+  <script>
+    // Custom detail renderer for master-detail rows
+    class DetailCellRenderer {
+      init(params) {
+        this.eGui = document.createElement('div');
+        this.eGui.style.padding = '10px';
+        this.eGui.style.backgroundColor = '#f9f9f9';
+
+        // Example: show a sub-table of call records if available
+        const callRecords = params.data.callRecords || [];
+        let html = `<h3>Detail for ${params.data.name}</h3>`;
+        if (callRecords.length > 0) {
+          html += '<table border="1" cellpadding="5" cellspacing="0">';
+          html += '<tr><th>Call ID</th><th>Direction</th><th>Duration (min)</th></tr>';
+          callRecords.forEach(record => {
+            html += `<tr>
+                       <td>${record.callId}</td>
+                       <td>${record.direction}</td>
+                       <td>${record.duration}</td>
+                     </tr>`;
+          });
+          html += '</table>';
+        } else {
+          html += '<p>No call records available.</p>';
+        }
+        this.eGui.innerHTML = html;
+      }
+
+      getGui() {
+        return this.eGui;
+      }
+
+      refresh(params) {
+        return false;
+      }
+    }
+
+    const gridOptions = {
+      masterDetail: true,
+      detailCellRenderer: DetailCellRenderer,
+      columnDefs: [
+        { field: "name", cellRenderer: "agGroupCellRenderer", sort: "asc" },
+        { field: "account" },
+        { field: "calls" },
+        { field: "minutes", valueFormatter: params => params.value.toLocaleString() + 'm', sort: 'asc' }
+      ],
+      defaultColDef: {
+        flex: 1,
+        sortable: true,
+        filter: true
+      },
+      onFirstDataRendered: params => {
+        // Expand a specific row (optional)
+        params.api.forEachNode(node => {
+          if (node.data && node.data.name === "Nora Thomas") {
+            node.setExpanded(true);
+          }
+        });
+      }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const gridDiv = document.querySelector("#myGrid");
+      new agGrid.Grid(gridDiv, gridOptions);
+
+      // Fetch sample data
+      fetch("https://www.ag-grid.com/example-assets/master-detail-data.json")
+        .then(response => response.json())
+        .then(data => {
+          // Add dummy callRecords for demonstration
+          data.forEach(row => {
+            row.callRecords = [
+              { callId: 1, direction: 'Outbound', duration: 10 },
+              { callId: 2, direction: 'Inbound', duration: 5 }
+            ];
+          });
+          gridOptions.api.setRowData(data);
+        });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+{% extends 'mains.html' %}
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script>
+
+<style>
+  #myGrid {
+    height: 85vh;
+    width: 100%;
+    background: white;
+  }
+</style>
+
+<div class="p-8">
+  <div id="myGrid"></div>
+</div>
+
+<script>
+    
+agGrid.LicenseManager.setLicenseKey("[YOUR_LICENSE_KEY]");
+
+const columnDefs = [
+  {
+    headerName: "Employee Info",
+    children: [
+      { field: "name", headerName: "Name" },
+      { field: "dept", headerName: "Dept" },
+      { field: "dt", headerName: "Date" },
+    ]
+  },
+  {
+    headerName: "Metrics",
+    children: [
+      { field: "pers", headerName: "Personnel" },
+      { field: "m", headerName: "M" },
+      { field: "sv", headerName: "SV" },
+      { field: "mins", headerName: "Minutes" }
+    ]
+  },
+  {
+    headerName: "Details",
+    field: "details",
+    autoHeight: true,
+    cellRenderer: (params) => {
+      if (!params.value) return "";
+      return params.value
+        .map(d => 
+          `Job: ${d.jobno}, Top/Bottom: ${d.topbottom_des}, Qty: ${d.prodqty}, Process: ${d.process_des}`
+        )
+        .join("<br>");
+    }
+  }
+];
+
+const gridOptions = {
+  columnDefs: columnDefs,
+  defaultColDef: {
+    sortable: true,
+    filter: true,
+    resizable: true,
+  },
+  animateRows: true,
+  sideBar: "filters",
+};
+
+// Store grid API here
+let gridApi = null;
+
+document.addEventListener("DOMContentLoaded", async function () {
+  const gridDiv = document.querySelector("#myGrid");
+
+  // IMPORTANT — capture grid instance
+  gridApi = agGrid.createGrid(gridDiv, gridOptions);
+
+  // Now gridOptions.api exists
+  await loadGridData();
+});
+
+async function loadGridData() {
+  try {
+    const res = await fetch("https://app.herofashion.com/order_panda/");
+    const apiData = await res.json();
+
+    console.log("API Data:", apiData);
+
+    const rowData = apiData.map(emp => ({
+      id: emp.id,
+      name: emp.jobno_oms,
+      dept: emp.final_delivery_date,
+      dt: emp.pono,
+      pers: emp.buyer,
+      m: emp.u8,
+      sv: emp.director_sample_order,
+      mins: emp.punit_sh,
+      details: emp.styleid,
+    }));
+
+    // Use the captured grid API
+    gridApi.setGridOption("rowData", rowData);
+
+  } catch (err) {
+    console.error("API LOAD ERROR:", err);
+  }
+}
+</script>
+
+{% endblock %}

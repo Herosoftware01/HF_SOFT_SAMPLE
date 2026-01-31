@@ -1,0 +1,299 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block title %}Staff Attendance{% endblock %}
+
+{% block content %}
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+    h1, h2, th { font-family: 'Poppins', sans-serif; }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+</style>
+
+<div class="min-h-screen p-4 lg:p-6 space-y-6">
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+            
+            <div class="flex items-center gap-4">
+                <div class="p-3 bg-indigo-50 text-indigo-600 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800">Staff Attendance</h1>
+                    <p class="text-xs text-gray-500 font-medium">
+                        Current Date: <span class="text-indigo-600 font-bold" id="currentDate">--</span>
+                    </p>
+                </div>
+            </div>
+
+            <form method="get" id="filterForm" class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                
+                <div class="relative">
+                    <input type="date" name="date" id="dateInput" value="{{ selected_date_value }}" onchange="submitForm()" 
+                           class="pl-3 pr-3 py-2 bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition-colors font-medium cursor-pointer">
+                </div>
+
+                <div class="relative">
+                    <select name="dept" id="unitSelect" onchange="submitForm()" 
+                            class="pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition-colors cursor-pointer font-medium appearance-none min-w-[140px]">
+                        <option value="ALL" {% if unit == 'ALL' %}selected{% endif %}>All Depts</option>
+                        {% for dept_name in departments %}
+                        <option value="{{ dept_name }}" {% if unit == dept_name %}selected{% endif %}>{{ dept_name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-gray-500">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="clearFilters()" class="px-4 py-2 text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        Clear
+                    </button>
+                    
+                    <a href="{% url 'attendance:staff_overview' %}" class="px-4 py-2 text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg text-sm font-medium transition-colors">
+                        Back
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-[500px]">
+            <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 rounded-t-xl">
+                <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wide">
+                    Attendance Log <span class="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded text-xs ml-2">{{ unit }}</span>
+                </h2>
+                <span class="text-xs text-gray-500 font-medium">{{ selected_date }}</span>
+            </div>
+
+            <div class="overflow-y-auto custom-scroll flex-1">
+                <table class="w-full text-sm text-center border-separate border-spacing-0">
+                    <thead class="sticky top-0 z-10">
+                        <tr class="bg-gray-100 text-gray-500 text-xs uppercase tracking-wider shadow-sm">
+                            <th class="px-4 py-3 font-semibold border-b border-gray-200 text-left">Dept</th>
+                            <th class="px-4 py-3 font-semibold border-b border-gray-200">Onroll</th>
+                            <th class="px-4 py-3 font-semibold border-b border-gray-200 text-emerald-600">Present</th>
+                            <th class="px-4 py-3 font-semibold border-b border-gray-200 text-emerald-600">%</th>
+                            <th class="px-4 py-3 font-semibold border-b border-gray-200 text-rose-600">Absent</th>
+                            <th class="px-4 py-3 font-semibold border-b border-gray-200 text-rose-600">%</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for row in unit_data_list %}
+                        <tr class="hover:bg-gray-50 transition-colors">
+                            <td class="px-4 py-3 font-medium text-gray-700 text-left border-r border-gray-50">{{ row.unit }}</td>
+                            <td class="px-4 py-3 font-bold text-gray-800 border-r border-gray-50">{{ row.total }}</td>
+                            <td class="px-4 py-3 text-emerald-600 font-medium border-r border-gray-50">{{ row.present }}</td>
+                            <td class="px-4 py-3 border-r border-gray-50">
+                                <span class="bg-emerald-100 text-emerald-700 py-0.5 px-2 rounded text-xs font-bold inline-block min-w-[50px]">{{ row.present_pct }}%</span>
+                            </td>
+                            <td class="px-4 py-3 text-rose-600 font-medium border-r border-gray-50">{{ row.absent }}</td>
+                            <td class="px-4 py-3">
+                                <span class="bg-rose-100 text-rose-700 py-0.5 px-2 rounded text-xs font-bold inline-block min-w-[50px]">{{ row.absent_pct }}%</span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="p-8 text-center text-gray-400 italic">No attendance data found for this date.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    
+                    <tfoot class="sticky bottom-0 z-10 bg-gray-100 font-bold text-gray-800 shadow-[0_-2px_4px_rgba(0,0,0,0.05)]">
+                        <tr>
+                            <td class="px-4 py-3 text-left border-t border-gray-200">TOTAL</td>
+                            <td id="summary-total" class="px-4 py-3 text-blue-700 border-t border-gray-200">0</td>
+                            <td id="summary-present" class="px-4 py-3 text-emerald-700 border-t border-gray-200">0</td>
+                            <td id="summary-present-pct" class="px-4 py-3 text-emerald-700 border-t border-gray-200">0.0%</td>
+                            <td id="summary-absent" class="px-4 py-3 text-rose-700 border-t border-gray-200">0</td>
+                            <td id="summary-absent-pct" class="px-4 py-3 text-rose-700 border-t border-gray-200">0.0%</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col p-5 h-[500px]">
+            <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wide mb-4 text-center">Visual Distribution</h2>
+            <div class="relative flex-1 w-full min-h-0">
+                <canvas id="combinedChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // --- 1. Header Date Logic ---
+    document.addEventListener('DOMContentLoaded', function() {
+        const today = new Date();
+        const formattedDate = today.toLocaleDateString('en-GB', {
+            day: '2-digit', month: '2-digit', year: 'numeric'
+        }).replace(/\//g, '-');
+        
+        const dateElement = document.getElementById('currentDate');
+        if (dateElement) dateElement.textContent = formattedDate;
+    });
+
+    // --- 2. Filter Logic ---
+    function submitForm() {
+        document.getElementById("filterForm").submit();
+    }
+
+    function getTodayDate() {
+        return new Date().toISOString().split('T')[0];
+    }
+
+    function clearFilters() {
+        const form = document.getElementById("filterForm");
+        const dateInput = document.getElementById("dateInput");
+        form.dept.value = "ALL";
+        dateInput.value = getTodayDate();
+        form.submit();
+    }
+
+    // --- 3. Data Processing & Chart ---
+    const serverData = {{ unit_data_list|safe }};
+
+    if (serverData && serverData.length > 0) {
+        // A. Summary Calculation
+        const totalSummary = serverData.reduce((acc, row) => {
+            acc.total += row.total;
+            acc.present += row.present;
+            acc.absent += row.absent;
+            return acc;
+        }, { total: 0, present: 0, absent: 0 });
+
+        const totalPresentPct = totalSummary.total > 0 
+            ? (totalSummary.present * 100.0 / totalSummary.total).toFixed(2) 
+            : "0.00";
+        const totalAbsentPct = totalSummary.total > 0 
+            ? (totalSummary.absent * 100.0 / totalSummary.total).toFixed(2) 
+            : "0.00";
+
+        document.getElementById('summary-total').textContent = totalSummary.total;
+        document.getElementById('summary-present').textContent = totalSummary.present;
+        document.getElementById('summary-absent').textContent = totalSummary.absent;
+        document.getElementById('summary-present-pct').textContent = `${totalPresentPct}%`;
+        document.getElementById('summary-absent-pct').textContent = `${totalAbsentPct}%`;
+
+        // B. Chart Rendering
+        const labels = serverData.map((item) => item.unit);
+        const total = serverData.map((item) => item.total);
+        const present = serverData.map((item) => item.present);
+        const absent = serverData.map((item) => item.absent);
+
+        // Modern SaaS Colors
+        const colBlue = 'rgba(59, 130, 246, 0.6)'; // Blue-500
+        const colGreen = 'rgba(16, 185, 129, 0.6)'; // Emerald-500
+        const colRed = 'rgba(244, 63, 94, 0.6)';   // Rose-500
+        const borBlue = '#2563eb';
+        const borGreen = '#059669';
+        const borRed = '#be123c';
+
+        new Chart(document.getElementById("combinedChart"), {
+            type: "bar",
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: "Onroll",
+                        data: total,
+                        backgroundColor: colBlue,
+                        borderColor: borBlue,
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        datalabels: {
+                            color: "#1e3a8a",
+                            anchor: 'end', align: 'top', offset: 0,
+                            font: { weight: 'bold', size: 10, family: 'Inter' }
+                        }
+                    },
+                    {
+                        label: "Present",
+                        data: present,
+                        backgroundColor: colGreen,
+                        borderColor: borGreen,
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        datalabels: {
+                            color: "#064e3b",
+                            anchor: 'center', align: 'center',
+                            font: { weight: 'bold', size: 10, family: 'Inter' },
+                            formatter: (value, ctx) => {
+                                const t = total[ctx.dataIndex];
+                                return t > 0 ? ((value/t)*100).toFixed(0) + '%' : '';
+                            }
+                        }
+                    },
+                    {
+                        label: "Absent",
+                        data: absent,
+                        backgroundColor: colRed,
+                        borderColor: borRed,
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        datalabels: {
+                            color: "#881337",
+                            anchor: 'center', align: 'center',
+                            font: { weight: 'bold', size: 10, family: 'Inter' },
+                            formatter: (value, ctx) => {
+                                const t = total[ctx.dataIndex];
+                                return t > 0 ? ((value/t)*100).toFixed(0) + '%' : '';
+                            }
+                        }
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: "bottom", labels: { font: { family: 'Inter', size: 12 }, usePointStyle: true, padding: 20 } },
+                    tooltip: {
+                        backgroundColor: 'rgba(17, 24, 39, 0.9)',
+                        padding: 12,
+                        titleFont: { family: 'Poppins', size: 13 },
+                        bodyFont: { family: 'Inter', size: 12 },
+                        cornerRadius: 8,
+                        displayColors: true
+                    },
+                    datalabels: { display: true }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: "#64748b", font: { family: 'Inter' } },
+                        grid: { display: false }
+                    },
+                    y: {
+                        ticks: { color: "#64748b", font: { family: 'Inter' }, beginAtZero: true },
+                        grid: { color: "#f1f5f9", borderDash: [4, 4] },
+                        border: { display: false }
+                    }
+                }
+            },
+            plugins: [ChartDataLabels]
+        });
+    } else {
+        console.log("No attendance data found.");
+    }
+</script>
+
+{% endblock %}

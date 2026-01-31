@@ -1,0 +1,27 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+{% block content %}
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="bg-gray-100 min-h-screen">
+
+  <!-- 🔷 Top Navbar -->
+  <nav class="bg-[#00417C] text-white px-6 py-4 flex justify-center items-center">
+    <h1 class="text-xl font-bold">Machine App</h1>
+    <!-- <div class="space-x-4">
+      <button class="hover:underline">Profile</button>
+      <button class="hover:underline">Logout</button>
+    </div> -->
+  </nav>
+
+  <!-- 🔷 Page Content -->
+  <main class="p-6">
+    {% block nav %}
+    {% endblock nav %}
+  </main>
+
+</div>
+{% endblock content %}

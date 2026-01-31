@@ -1,0 +1,234 @@
+{% extends 'mains.html' %}
+
+{% block content %}
+
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise/dist/ag-grid-enterprise.min.js"></script>
+
+  <style>
+   
+    /* #myGrid {
+        height: 85vh !important;  
+        width: 100%;
+        background: white;
+    } */
+    #searchBox {
+        width: 300px;
+        margin: 10px 0;
+        height: 35px;
+        padding-left: 10px;
+        font-size: 16px;
+    }
+    .highlight-cell {
+        background-color: yellow !important;
+        font-weight: bold;
+    }
+    #myGrid {
+       height: 85vh !important; 
+      width: 100%;
+      background: white;
+      z-index: -1000;
+    }
+  </style>
+
+<div class="p-8">
+<div id="myGrid"></div>
+
+<script>
+
+     agGrid.LicenseManager.setLicenseKey(
+    "[TRIAL]_this_{AG_Charts_and_AG_Grid}_Enterprise_key_{AG-104897}_is_granted_for_evaluation_only___Use_in_production_is_not_permitted___Please_report_misuse_to_legal@ag-grid.com___For_help_with_purchasing_a_production_key_please_contact_info@ag-grid.com___You_are_granted_a_{Single_Application}_Developer_License_for_one_application_only___All_Front-End_JavaScript_developers_working_on_the_application_would_need_to_be_licensed___This_key_will_deactivate_on_{30 November 2025}____[v3]_[0102]_MTc2NDQ2MDgwMDAwMA==a97c0b249a2f0bd2a1ed2c10804b61b5"
+  );
+
+  
+const gridOptions = {
+  
+  sideBar: "filters",  // Right-side filter panel
+  animateRows: true,
+
+  columnDefs: [
+    // { field: "c1", headerName: "Date", filter: "agDateColumnFilter", floatingFilter: true,cellRenderer: "agGroupCellRenderer"  },
+    {
+  field: "c1",
+  headerName: "Date",
+  filter: "agTextColumnFilter",
+  floatingFilter: true,
+  cellRenderer: "agGroupCellRenderer",
+
+  // Convert RAW value → dd/mm/yyyy
+  valueGetter: (params) => {
+    if (!params.data?.c1) return null;
+
+    const d = new Date(params.data.c1);
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const year = d.getFullYear();
+
+    return `${day}/${month}/${year}`;
+  },
+
+  // Display the converted value
+  valueFormatter: (params) => params.value,
+
+  // Ensure GROUPING works
+  keyCreator: (params) => params.value,
+
+  // Optional: correct sorting for dd/mm/yyyy format
+  comparator: (a, b) => {
+    const [d1, m1, y1] = a.split("/").map(Number);
+    const [d2, m2, y2] = b.split("/").map(Number);
+    return new Date(y1, m1 - 1, d1) - new Date(y2, m2 - 1, d2);
+  }
+},
+    { field: "e1", headerName: "Dept", filter: "agTextColumnFilter", floatingFilter: true },
+    { field: "b1", headerName: "Emp Id", filter: "agNumberColumnFilter", floatingFilter: true },
+    { field: "a1", headerName: "Name", filter: "agTextColumnFilter", floatingFilter: true},
+    { field: "g1", headerName: "Shift", filter: "agTextColumnFilter", floatingFilter: true},
+    { field: "h1", headerName: "Total Mins", filter: "agTextColumnFilter", floatingFilter: true},
+    { field: "f1", headerName: "Minutes", filter: "agNumberColumnFilter", floatingFilter: true },
+    { field: "d1", headerName: "Pers", filter: "agNumberColumnFilter", floatingFilter: true },
+  ],
+
+  defaultColDef: {
+    flex: 1,
+    filter: true,
+    floatingFilter: true,
+    wrapText: true, autoHeight: true, editable: true,
+    enableRowGroup: true, enablePivot: true, enableValue: true,
+  },
+  sideBar: {
+        toolPanels: [
+            {
+                id: 'columns',
+                labelDefault: 'Columns',
+                labelKey: 'columns',
+                iconKey: 'columns',
+                toolPanel: 'agColumnsToolPanel',
+            },
+            {
+                id: 'filters',
+                labelDefault: 'Filters',
+                labelKey: 'filters',
+                iconKey: 'filter',
+                toolPanel: 'agFiltersToolPanel',
+            },
+        ],
+        defaultToolPanel: null // <-- this keeps sidebar closed initially
+    },
+
+  masterDetail: true,
+  groupDefaultExpanded: 0,
+
+  /* ------------------------------------------
+     LEVEL 2 DETAILS GRID
+  -------------------------------------------*/
+  detailCellRendererParams: {
+    detailGridOptions: {
+      columnDefs: [
+        { field: "a2", headerName: "Jobno", filter: "agTextColumnFilter", floatingFilter: true, cellRenderer: "agGroupCellRenderer" },
+        { field: "b2", headerName: "Top/Bottom", filter: "agTextColumnFilter", floatingFilter: true },
+        { field: "d2", headerName: "Process Des", filter: "agTextColumnFilter", floatingFilter: true },
+        { field: "c2", headerName: "Prod Qty", filter: "agNumberColumnFilter", floatingFilter: true },
+        { field: "e2", headerName: "Minutes", filter: "agNumberColumnFilter", floatingFilter: true }
+      ],
+
+      defaultColDef: {
+        flex: 1,
+        filter: true,
+        floatingFilter: true
+      },
+
+      masterDetail: true,
+      groupDefaultExpanded: 0,
+      detailRowHeight: 240,
+
+      /* ------------------------------------------
+         LEVEL 3 DETAILS GRID
+      -------------------------------------------*/
+      detailCellRendererParams: {
+        detailGridOptions: {
+          columnDefs: [
+            { field: "a3", headerName: "Top/Bottom", filter: "agTextColumnFilter", floatingFilter: true, cellRenderer: "agGroupCellRenderer" },
+            { field: "b3", headerName: "Jobno", filter: "agTextColumnFilter", floatingFilter: true },
+            { field: "c3", headerName: "More", filter: "agTextColumnFilter", floatingFilter: true }
+          ],
+          defaultColDef: {
+            flex: 1,
+            filter: true,
+            floatingFilter: true
+          }
+        },
+
+        getDetailRowData(params) {
+          params.successCallback(params.data.children);
+        }
+      }
+    },
+
+    getDetailRowData(params) {
+      params.successCallback(params.data.children);
+    }
+  }
+};
+
+/* ------------------------------------------
+   LOAD API DATA
+-------------------------------------------*/
+async function loadGridData() {
+  try {
+    const res = await fetch("https://app.herofashion.com/order_panda/");
+    const apiData = await res.json();
+
+    // Convert API JSON → AG Grid structure
+    const rowData = apiData.map(emp => ({
+      a1: emp.jobno_oms,
+      b1: emp.id,
+      e1: emp.merch,
+      c1: emp.buyer,
+      d1: emp.production_type_inside_outside,
+      f1: emp.quantity,
+      g1: emp.company_name,
+      h1: emp.production_unit,
+
+      children: Object.values(
+        emp.details.reduce((acc, d) => {
+          if (!acc[d.jobno]) {
+            acc[d.jobno] = {
+              a2: d.jobno,
+              b2: d.topbottom_des,
+              c2: d.prodqty,
+              d2: d.process_des,
+              e2: d.m,
+              children: []
+            };
+          }
+
+          acc[d.jobno].children.push({
+            a3: d.styleid,
+            b3: d.finaldelvdate,
+            c3: d.production_unit
+          });
+
+          return acc;
+        }, {})
+      )
+    }));
+
+    // Load Data into Grid
+    agGrid.createGrid(document.querySelector("#myGrid"), {
+      ...gridOptions,
+      rowData
+    });
+
+
+  } catch (error) {
+    console.error("API LOAD ERROR:", error);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadGridData);
+</script>
+
+</div>
+
+{% endblock %}

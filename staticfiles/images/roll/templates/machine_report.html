@@ -1,0 +1,182 @@
+{% extends 'mains.html' %}
+{% load static %}
+
+
+{% block title %}Roll Checking Report{% endblock %}
+
+
+{% block content %}
+
+<div class="bg-[url('{% static 'images/blue.jpg' %}')] bg-cover bg-center bg-no-repeat p-6 min-h-screen">
+
+<div class="max-w-7xl mx-auto bg-white p-6 rounded shadow">
+    <div class="flex justify-between">
+        <div>
+            <h1 class="text-2xl font-bold mb-4 text-center text-gray-800">Machine {{ machine_id }} - Report</h1>
+        </div>
+
+         <div>
+            <a href="{% url 'home' machine_id  %}">
+                <button class="bg-red-400 text-white px-4 py-2 rounded">Back</button>
+            </a>
+        </div>
+
+        <div>
+            <a href="{% url 'cost-report' machine_id %}?date={{ datefilter }}">
+                <button class="bg-blue-600 text-white px-4 py-2 rounded">Cost Report</button>
+            </a>
+        </div>
+    </div>
+
+    <div class="flex justify-between items-center mb-4">
+        <!-- Stats -->
+        <div class="flex space-x-6 text-xl">
+            <h3 class="text-yellow-600">Total: <span class="font-extrabold text-yellow-600"> {{ total_count }}</span></h3>
+            <h3 class="text-green-600">Pass Roll: <span class="font-extrabold text-green-600"> {{ good_count }}</span></h3>
+            <h3 class="text-red-600">Fail Roll: <span class="font-extrabold text-red-600"> {{ bad_count }}</span></h3>
+        </div>
+
+       <form method="get" class="flex flex-wrap space-x-2 items-center" id="filterForm">
+            <!-- Roll Status -->
+            <select name="roll_status" class="px-2 py-1 border border-gray-300 rounded" onchange="this.form.submit()">
+                <option value="all" {% if roll_status == "all" %}selected{% endif %}>All</option>
+                <option value="good_roll" {% if roll_status == "good_roll" %}selected{% endif %}>Good Roll</option>
+                <option value="bad_roll" {% if roll_status == "bad_roll" %}selected{% endif %}>Bad Roll</option>
+            </select>
+
+            <!-- Job No Filter -->
+            <select name="jobfilter" class="px-2 py-1 border border-gray-300 rounded" onchange="this.form.submit()">
+                <option value="">All Job No</option>
+                {% for job in jobnos %}
+                    <option value="{{ job }}" {% if jobfilter == job %}selected{% endif %}>{{ job }}</option>
+                {% endfor %}
+            </select>
+
+            <!-- Color Filter -->
+            <select name="colorfilter" class="px-2 py-1 border border-gray-300 rounded" onchange="this.form.submit()">
+                <option value="">All Colors</option>
+                {% for col in colors %}
+                    <option value="{{ col }}" {% if colorfilter == col %}selected{% endif %}>{{ col }}</option>
+                {% endfor %}
+            </select>
+
+            <!-- Search Roll No -->
+            <input
+                type="text"
+                name="rollfilter"
+                placeholder="Search Roll No"
+                value="{{ rollfilter }}"
+                class="px-2 py-1 border border-gray-300 rounded"
+                oninput="submitFilterForm()"
+            >
+
+            <!-- Date Filter -->
+            <!-- <input
+                type="date"
+                name="datefilter"
+                value="{{ datefilter }}"
+                class="px-2 py-1 border border-gray-300 rounded"
+                onchange="this.form.submit()"
+            > -->
+            <div class="relative">
+                <input
+                    type="date"
+                    name="datefilter"
+                    value="{{ datefilter }}"
+                    class="px-2 py-1 border border-gray-300 rounded peer"
+                    onchange="this.form.submit()"
+                >
+                <label
+                    class="absolute left-2 top-1 text-gray-400 pointer-events-none
+                        peer-focus:hidden peer-valid:hidden"
+                >
+                    Select a date
+                </label>
+            </div>
+        </form>
+
+        <script>
+            let timer;
+            function submitFilterForm() {
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    document.getElementById('filterForm').submit();
+                }, 500);
+            }
+        </script>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="min-w-full table-auto border-collapse border border-gray-300 text-sm">
+            <thead>
+                <tr class=" text-left">
+                    <th class="border border-gray-300 px-4 py-2">Roll No</th>
+                    <th class="border border-gray-300 px-4 py-2">DC No</th>
+                    <th class="border border-gray-300 px-4 py-2">Job No</th>
+                    <th class="border border-gray-300 px-4 py-2">Lot No</th>
+                    <th class="border border-gray-300 px-4 py-2">Color</th>
+                    <th class="border border-gray-300 px-4 py-2">Types</th>
+                    <th class="border border-gray-300 px-4 py-2">F_Dia</th>
+                    <th class="border border-gray-300 px-4 py-2">Act GSM</th>
+                    <th class="border border-gray-300 px-4 py-2">Remarks</th>
+                    <th class="border border-gray-300 px-4 py-2">Time</th>
+                    <th class="border border-gray-300 px-4 py-2">Mistakes</th>
+                    <th class="border border-gray-300 px-4 py-2">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for data in mistakes %}
+                <!-- <tr class="hover:bg-gray-50"> -->
+                <tr class="
+                    {% if data.status == 'Fail Roll' %}
+                        bg-red-100
+                    {% elif data.status == 'Pass Roll' %}
+                        bg-green-100
+                    {% endif %}
+                ">
+                    <td class="border border-gray-300 px-4 py-2">{{ data.roll_no }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.dc_no }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.job_no }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.lot_no }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.color }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.types }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.finish_dia }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.act_gsm }}</td>
+                    <td class="border border-gray-300 px-4 py-2">{{ data.remarks }}</td>
+                    <!-- <td class="border border-gray-300 px-4 py-2">{{ data.timer_str }}</td> -->
+                    <!-- <td class="border border-gray-300 px-4 py-2 {% if data.is_timer_exceeded %}text-red-600 font-semibold{% endif %}">
+                        {{ data.timer_str }}
+                    </td> -->
+                    <td class="border border-gray-300 px-4 py-2 
+                        {% if data.minutes <= 5 %}
+                            text-green-600 font-semibold
+                        {% elif data.minutes > 5 and data.minutes <= 7 %}
+                            text-orange-500 font-semibold
+                        {% else %}
+                            text-red-600 font-semibold
+                        {% endif %}
+                    ">
+                        {{ data.timer_str }}
+                    </td>
+                    <td class="border border-gray-300 px-4 py-2 whitespace-pre-line">
+                        {{ data.mistakes_str }}
+                    </td>
+                    <td class="border border-gray-300 px-4 py-2 font-semibold 
+                        {% if data.status == 'Fail Roll' %} text-red-600 {% else %} text-green-600 {% endif %}">
+                        {{ data.status }}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="text-center text-gray-500 py-4">No data available</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+</div>
+
+{% endblock %}
+

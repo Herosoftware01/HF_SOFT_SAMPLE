@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-6">
+
+    <!-- Back Button -->
+    <div class="mb-4">
+        <button 
+            onclick="window.history.back()" 
+            class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md shadow"
+        >
+            ← Back
+        </button>
+    </div>
+
+    <div class="overflow-x-auto shadow-lg rounded-lg">
+        <table class="min-w-full bg-white border border-gray-300">
+            <thead class="bg-blue-600 text-white">
+                <tr>
+                    <th class="px-4 py-2 text-left">TABLE ID</th>
+                    <th class="px-4 py-2 text-left">PLAN NO</th>
+                    <th class="px-4 py-2 text-left">JOB NO</th>
+                    <th class="px-4 py-2 text-left">TIME</th>
+                    <th class="px-4 py-2 text-left">PSC</th>
+                    <th class="px-4 py-2 text-left">EMPID</th>
+                    <th class="px-4 py-2 text-left">TOTAL SALARY</th>
+                </tr>
+            </thead>
+
+            <tbody class="divide-y divide-gray-200">
+                {% for reports in reports %}
+                <tr class="hover:bg-gray-100">
+                    <td class="px-4 py-2">{{ reports.table_id }}</td>
+                    <td class="px-4 py-2">{{ reports.plan_no }}</td>
+                    <td class="px-4 py-2">{{ reports.job_no }}</td>
+                    <td class="px-4 py-2">{{ reports.timer }}</td>
+                    <td class="px-4 py-2">{{ reports.pcs_value }}</td>     
+                    <td class="px-4 py-2">{{ reports.empid }}</td>
+                    <td class="px-4 py-2">{{ reports.cost }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+            <tfoot class="bg-gray-200 font-bold border-t border-gray-400">
+                <tr>
+                    <td colspan="4" class="px-4 py-2 text-right">TOTAL</td>
+                    <td class="px-4 py-2">{{ total_pcs }}</td>
+                    <td class="px-4 py-2">{{ total_emp_amt }}</td>
+                    <td class="px-4 py-2">{{ total_cost }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+</body>
+</html>
